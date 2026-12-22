@@ -89,6 +89,8 @@ namespace Testplan {
             var state=new WebState{authorized=true,busy=Busy,account=AppLicense.Account,edition=AppLicense.Edition,test=currentGroup!=null?currentGroup.testKey:DataChart.CurrentTest,runningRecipe=RunningRecipe,paused=recipe.WebPaused,pauseRequested=recipe.WebPauseRequested};
             state.fields["recipe.scanPoint"]=recipe.WebScanPoint.ToString(CultureInfo.InvariantCulture);
             serial.WebRead(state);meter.WebRead(state);arm.WebRead(state);recipe.WebRead(state);pattern.WebRead(state);
+            state.bestVcomRevision=recipe.WebBestVcomRevision;
+            state.bestVcom=recipe.WebBestVcom;
             state.currentRunId=currentGroup!=null?currentGroup.runId:0;state.resultUndoCount=results.UndoCount;state.points.AddRange(results.Snapshot().Where(g=>g.runId==state.currentRunId).SelectMany(g=>g.points));
             state.metric=(state.test=="VCOM"||state.test=="Flicker")?(CA410.FMAcheck=="true"?"FMA":"JEITA"):"Lv";state.unit=state.metric=="FMA"?"%":state.metric=="JEITA"?"dB":"cd/m²";
             if(currentGroup!=null){state.metric=currentGroup.metric;state.unit=currentGroup.unit;}

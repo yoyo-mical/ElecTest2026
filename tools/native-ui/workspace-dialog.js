@@ -12,6 +12,7 @@
   dialog.querySelector('h2').textContent=title;
   dialog.querySelector('p').textContent=message;
   const [cancelButton,acceptButton]=dialog.querySelectorAll('button');
+  cancelButton.hidden=cancel===null;
   cancelButton.textContent=cancel;acceptButton.textContent=submit;
   acceptButton.className=danger?'pe-discard-action':'primary';
   let input;
@@ -19,7 +20,7 @@
    input=document.createElement('input');input.type='text';input.value=defaultValue;
    input.setAttribute('aria-label',title);input.autofocus=true;
    form.querySelector('footer').before(input);
-  }else cancelButton.autofocus=true;
+  }else (cancelButton.hidden?acceptButton:cancelButton).autofocus=true;
   active=dialog;
   document.body.append(dialog);
   return new Promise(resolve=>{

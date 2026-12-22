@@ -10,6 +10,10 @@ window.ElecCode = (() => {
   return btoa(binary);
  }
  const decode = value => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(value), c => c.charCodeAt(0))));
+ function parameterToken(token) {
+  const match=placeholder.exec(token);
+  return match&&(match[2]||!/^[0-9A-F]+$/i.test(token))?match:null;
+ }
  function parse(source, definitions = []) {
   const lines = source.replace(/\/\*[\s\S]*?\*\//g,comment=>comment.replace(/[^\n]/g,'')).split(/\r?\n/);
   const blocks = [], outside = [];
@@ -29,8 +33,8 @@ window.ElecCode = (() => {
    if (!block) { outside.push({index,raw}); continue; }
    const tokens = raw.split(/\s+/);
    const parameters = tokens.map(token => {
-    const match = placeholder.exec(token);
-    if (!match || (!match[2] && /^[0-9A-F]+$/i.test(token))) return null;
+    const match = parameterToken(token);
+    if (!match) return null;
     const name = match[2]||match[3];
     const key = name.toUpperCase();
     if (!block.parameters.has(key)) {
@@ -43,6 +47,29 @@ window.ElecCode = (() => {
   }
   if (block) throw Error('模块缺少结束标记：'+block.name);
   return {blocks,outside};
+ }
+ function sourceHighlight(source, blocks) {
+  if(!blocks){
+   try{blocks=parse(source).blocks;}catch{blocks=[];}
+  }
+  const moduleLines=new Set(blocks.flatMap(block=>block.lines.map(line=>line.index)));
+  const visible=source.replace(/\/\/[^\r\n]*|\/\*[\s\S]*?(?:\*\/|$)/g,comment=>comment.replace(/[^\r\n]/g,' ')).split(/\r?\n/);
+  return (line,index)=>{
+   const fragment=document.createDocumentFragment();
+   let start=0;
+   for(const token of visible[index].matchAll(/\S+/g)){
+    const parameter=parameterToken(token[0]);
+    if(!parameter||(!moduleLines.has(index)&&!parameter[2]&&!legacy.test(token[0])))continue;
+    fragment.append(line.slice(start,token.index));
+    start=token.index+token[0].length;
+    const mark=document.createElement('mark');
+    mark.className='script-parameter-token';
+    mark.textContent=line.slice(token.index,start);
+    fragment.append(mark);
+   }
+   fragment.append(line.slice(start));
+   return fragment;
+  };
  }
  function validate(parameter, value) {
   const text = String(value??'').trim().toUpperCase().padStart(2,'0');
@@ -152,5 +179,5 @@ window.ElecCode = (() => {
  function isScoped(parsed) {
   return parsed.blocks.some(b=>!legacy.test(b.name)||[...b.parameters.values()].some(p=>!legacy.test(p.name)||p.options.length)||b.lines.some(l=>l.tokens.some(t=>t.includes('{{'))));
  }
- return {parse,projectSource,definitions,validate,renderLine,scanStep,readStep,readLegacyScan,pointData,isScoped,legacy,hex};
+ return {parse,sourceHighlight,projectSource,definitions,validate,renderLine,scanStep,readStep,readLegacyScan,pointData,isScoped,legacy,hex};
 })();

@@ -3,18 +3,27 @@ window.ElecRenderScriptColumns=function(columns,source,definitions,includeUnmark
  const {blocks}=ElecCode.parse(source,definitions);
  const sections=[];
  const lines=source.split(/\r?\n/);
+ const highlight=ElecCode.sourceHighlight(source,blocks);
  let start=0;
- const add=(name,content)=>{if(content.some(line=>line.trim()))sections.push({name,text:content.join('\n')});};
+ const add=(name,from,to)=>{
+  const content=lines.slice(from,to);
+  if(content.some(line=>line.trim()))sections.push({name,text:content.join('\n'),from,content});
+ };
  for(const block of blocks){
-  add('其他指令',lines.slice(start,block.start));
-  add(block.name,lines.slice(block.start,block.end+1));
+  add('其他指令',start,block.start);
+  add(block.name,block.start,block.end+1);
   start=block.end+1;
  }
- if(blocks.length||includeUnmarked)add('其他指令',lines.slice(start));
+ if(blocks.length||includeUnmarked)add('其他指令',start,lines.length);
  columns.style.setProperty('--script-columns',Math.min(sections.length||1,3));
  columns.replaceChildren(...sections.map(section=>{
   const card=document.createElement('section'),heading=document.createElement('div'),title=document.createElement('h3'),body=document.createElement('pre');
-  title.textContent=section.name;body.textContent=section.text;card.dataset.module=section.name;heading.className='script-module-heading';heading.append(title);card.append(heading,body);return card;
+  title.textContent=section.name;
+  section.content.forEach((line,index)=>{
+   if(index)body.append('\n');
+   body.append(highlight(line,section.from+index));
+  });
+  card.dataset.module=section.name;heading.className='script-module-heading';heading.append(title);card.append(heading,body);return card;
  }));
  return sections;
 };
@@ -23,6 +32,16 @@ window.ElecRenderScriptColumns=function(columns,source,definitions,includeUnmark
  const names=['VGH','VGL','VCOM','CKV','CKH','EQ'],editor=document.getElementById('editor'),panel=document.getElementById('code');
  const toolbar=panel.querySelector('.mini-toolbar');
  const codeArea=editor.closest('.code-area');
+ const sourceStack=document.createElement('div'),ink=document.createElement('pre');
+ sourceStack.className='script-source-stack';
+ ink.className='editor script-source-ink';ink.setAttribute('aria-hidden','true');
+ editor.before(sourceStack);sourceStack.append(ink,editor);
+ function syncInk(){
+  ink.style.width=editor.clientWidth+'px';ink.style.height=editor.clientHeight+'px';
+  ink.scrollTop=editor.scrollTop;ink.scrollLeft=editor.scrollLeft;
+ }
+ editor.addEventListener('scroll',syncInk);
+ new ResizeObserver(syncInk).observe(editor);
  const columns=document.createElement('div');
  columns.className='script-module-columns';columns.hidden=true;
  codeArea.after(columns);
@@ -38,10 +57,15 @@ window.ElecRenderScriptColumns=function(columns,source,definitions,includeUnmark
    try{
     sections=window.ElecRenderScriptColumns(columns,source);
    }catch{columns.replaceChildren();}
+   const highlight=ElecCode.sourceHighlight(source);
+   const fragment=document.createDocumentFragment();
+   source.split(/\r?\n/).forEach((line,index)=>fragment.append(highlight(line,index),'\n'));
+   ink.replaceChildren(fragment);
   }
   const horizontal=layout.value==='horizontal'&&sections.length>0;
   columns.hidden=!horizontal;
   codeArea.classList.toggle('script-vertical-hidden',horizontal);
+  if(!horizontal)syncInk();
  }
  function showVertical(){
   layout.value='vertical';refreshLayout();updateParameters();
@@ -145,6 +169,7 @@ window.ElecRenderScriptColumns=function(columns,source,definitions,includeUnmark
  panel.querySelector('.voltage').before(dynamic);
  const workingValues=new Map(),expanded=new Set(),groups=new Map();
  let dynamicSignature='';
+ let bestVcomRevision=0;
  const paramId=(block,p)=>JSON.stringify([block.name,p.key]);
  function scopedValues(block,p){return workingValues.get(paramId(block,p))??p.value;}
  function parameterInput(block,p,set,adjustable=false){
@@ -182,6 +207,24 @@ window.ElecRenderScriptColumns=function(columns,source,definitions,includeUnmark
   try {
    const parsed=ElecCode.parse(editor.value,window.ElecProjectParameters?.());
    const custom=ElecCode.isScoped(parsed);
+   if(state?.authorized&&state.bestVcomRevision>bestVcomRevision){
+    bestVcomRevision=state.bestVcomRevision;
+    const values=state.bestVcom||{};
+    if(custom){
+     for(const block of parsed.blocks.filter(block=>block.name.toUpperCase()==='VCOM')){
+      for(const parameter of block.parameters.values()){
+       const value=values['VCOM/'+parameter.key];
+       if(!/^[0-9A-F]{2}$/.test(value||''))continue;
+       workingValues.set(paramId(block,parameter),value);
+       expanded.add(block.name);
+       dynamicSignature='';
+      }
+     }
+    }else if(/^[0-9A-F]{2}$/.test(values['VCOM/VCOM']||'')){
+     inputs[names.indexOf('VCOM')].value=values['VCOM/VCOM'];
+     dirtyFields.delete('arm.vcom');
+    }
+   }
    const signature=JSON.stringify([custom,parsed.blocks.map(b=>[b.name,[...b.parameters.values()]])]);
    if(signature!==dynamicSignature){
     dynamicSignature=signature;
@@ -307,7 +350,9 @@ window.ElecRenderScriptColumns=function(columns,source,definitions,includeUnmark
   const segments=/\/\*[\s\S]*?(?:\*\/|$)|\/\/[^\r\n]*|[^/\r\n]+|\/(?![/*])/g;
   const cleaned=text.replace(segments,segment=>segment.startsWith('//')||segment.startsWith('/*')?segment:
    segment.replace(/[０-９Ａ-Ｆａ-ｆＸｘ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0))
-    .replace(/\{\{[a-z][\w]*\}\}|["'“”‘’＂＇,，、;；{}｛｝\[\]［］()（）]/gi,token=>token.startsWith('{{')?token:' ').replace(/\b0x(?=[0-9a-f]+(?=\s|$))/gi,'').replace(/[^\S\r\n]+/g,' '));
+    .replace(/\{\{[a-z][\w]*\}\}|["'“”‘’＂＇,，、;；{}｛｝\[\]［］()（）]/gi,token=>token.startsWith('{{')?token:' ')
+    .replace(/\b0x[^\S\r\n]*(?=[0-9a-f]+(?:\s|$))/gi,'')
+    .replace(/[^\S\r\n]+/g,' '));
   return cleaned.split(/\r?\n/).map(line=>line.trim()).filter(Boolean).join('\n');
  }
  window.ElecFormatScript=formatScript;

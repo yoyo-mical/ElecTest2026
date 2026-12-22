@@ -43,6 +43,7 @@ namespace Testplan
 
         public static extern uint GetTickCount();
         internal static bool WebExecuting;
+        private const int VcomFirstPointSettlingMs = 1000;
         internal static Func<bool> WebDelayCheckpoint;
         public static void TimeDelay(uint ms)
         {
@@ -556,7 +557,7 @@ namespace Testplan
                             interText = "AA01" + interText.Replace("VCOM", "02" + codestr) + "0F001248";
                             armCodeSend(interText);
 
-                            uinttime = (uint)steptime;
+                            uinttime = (uint)(itemNum == 1 ? Math.Max((int)steptime, VcomFirstPointSettlingMs) : steptime);
                             TimeDelay(uinttime);
 
                             if (!WebCheckpoint())
@@ -587,10 +588,15 @@ namespace Testplan
                         if (applyBest)
                         {
                             string DownloadCode = "AA01" + text.Replace("VCOM", "02" + minFlickercode) + "0F001248";
-                            armCodeSend(DownloadCode);
+                            if (WebExecuting)
+                            {
+                                UART.WebWriteBytes(SerialPayload.Parse(DownloadCode,"HEX","none"));
+                                RecordBestVcom(new Dictionary<string,string>{{"VCOM/VCOM",minFlickercode}});
+                            }
+                            else armCodeSend(DownloadCode);
                         }
 
-                        ARMCode.fs.strEdit1(minFlickercode);
+                        if (!WebExecuting) ARMCode.fs.strEdit1(minFlickercode);
                         runStat = runStat + 1;
                         break;
                     }

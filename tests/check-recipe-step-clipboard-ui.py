@@ -77,6 +77,14 @@ with scope['sync_playwright']() as playwright:
     rows.last.press('Control+v')
     assert rows.count() == 10 and body.input_value().splitlines()[-1] == 'Lv'
 
+    delete_steps = editor.get_by_role('button', name='删除步骤', exact=True)
+    rows.nth(1).click()
+    delete_steps.click()
+    assert rows.count() == 10 and 'Goto' in editor.locator('output').inner_text()
+    rows.last.click()
+    delete_steps.click()
+    assert rows.count() == 9 and page.evaluate('!window.savedTables')
+
     editor.get_by_role('button', name='保存 Recipe', exact=True).click()
     page.wait_for_function('!!window.savedTables')
     editor.get_by_role('button', name='另一份 Recipe', exact=True).click()
@@ -85,5 +93,9 @@ with scope['sync_playwright']() as playwright:
     assert menu.get_by_role('menuitem', name='粘贴步骤').is_disabled()
     menu.press('Escape')
     assert editor.is_visible() and not menu.is_visible()
+    editor.get_by_role('button', name='删除 Recipe', exact=True).click()
+    page.locator('.pe-discard-dialog').get_by_role('button', name='确认').click()
+    editor.get_by_role('button', name='另一份 Recipe', exact=True).wait_for(state='detached')
+    assert page.evaluate("savedTables[2].map(row=>row[1])") == ['步骤复制示例']
     assert not errors, errors
     print('PASS multi-step paste, independent scan editing, Goto remapping, keyboard shortcuts, and Recipe-local clipboard')

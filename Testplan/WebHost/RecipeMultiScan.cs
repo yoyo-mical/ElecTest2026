@@ -13,21 +13,30 @@ namespace Testplan {
         internal Func<bool> WebScanMeterConnected;
         internal int WebScanPoint;
         internal static string WebScanParameters;
+        internal int WebBestVcomRevision;
+        internal Dictionary<string,string> WebBestVcom;
+
+        private void RecordBestVcom(Dictionary<string,string> values) {
+            WebBestVcom=values;
+            WebBestVcomRevision++;
+            string legacy;
+            if(values.TryGetValue("VCOM/VCOM",out legacy))ARMCode.fs.strEdit1(legacy);
+        }
 
         private void RunScopedScan() {
             int delay;
             if(arrstr.Length!=4 || !int.TryParse(arrstr[1],out delay) || delay<0 || delay>1000000 ||
                !new[]{"Lv","Flicker","-"}.Contains(arrstr[2]))
                 throw new InvalidOperationException("模块扫描格式无效。");
-            bool applyBest;
-            var frames=ScopedScanCompiler.Prepare(arrstr[3],arrstr[2],out applyBest);
+            bool applyBest, includesVcom;
+            var frames=ScopedScanCompiler.Prepare(arrstr[3],arrstr[2],out applyBest,out includesVcom);
             if(arrstr[2]=="-"){
                 if(!UART.sp.IsOpen)throw new InvalidOperationException("请先连接串口。");
                 foreach(var frame in frames[0].Data)UART.WebWriteBytes(frame);
                 if(delay>0)TimeDelay((uint)delay);
                 return;
             }
-            RunScanFrames(frames,delay,arrstr[2],applyBest);
+            RunScanFrames(frames,delay,arrstr[2],includesVcom,applyBest);
         }
 
         private void RunMultiScan() {
@@ -58,10 +67,10 @@ namespace Testplan {
                     : axis+"="+codes[axis]));
                 return new ScanFrame {Data=data,Parameters=parameters};
             }).ToArray();
-            RunScanFrames(frames,delay,metric);
+            RunScanFrames(frames,delay,metric,axes.Contains("VCOM"));
         }
 
-        private void RunScanFrames(ScanFrame[] frames,int delay,string metric,bool applyBest=false) {
+        private void RunScanFrames(ScanFrame[] frames,int delay,string metric,bool includesVcom,bool applyBest=false) {
             if(WebScanMeterConnected==null||!WebScanMeterConnected()||!UART.sp.IsOpen)
                 throw new InvalidOperationException("请先连接串口和色度分析仪。");
             DataChart.CurrentTest="MultiScan "+metric;
@@ -74,7 +83,8 @@ namespace Testplan {
                     if(!WebCheckpoint())return;
                     WebScanPoint=i+1;
                     foreach(var frame in frames[i].Data)UART.WebWriteBytes(frame);
-                    if(delay>0)TimeDelay((uint)delay);
+                    int pointDelay=i==0&&includesVcom?Math.Max(delay,VcomFirstPointSettlingMs):delay;
+                    if(pointDelay>0)TimeDelay((uint)pointDelay);
                     if(!WebCheckpoint())return;
                     CA410.Measurement();
                     if(!CA410.webMeasurementAvailable)throw new InvalidOperationException("未取得有效的测量结果。");
@@ -89,6 +99,7 @@ namespace Testplan {
                 if(applyBest&&WebCheckpoint()) {
                     if(best==null)throw new InvalidOperationException("没有有效的 Flicker 测点，未下发最佳测点指令。");
                     foreach(var frame in best.Data)UART.WebWriteBytes(frame);
+                    RecordBestVcom(best.VcomValues);
                 }
             } finally {WebScanPoint=0;WebScanParameters=null;}
         }
@@ -97,6 +108,7 @@ namespace Testplan {
     internal sealed class ScanFrame {
         internal List<byte[]> Data;
         internal string Parameters;
+        internal Dictionary<string,string> VcomValues;
     }
 
     internal static class ScopedScanCompiler {
@@ -109,7 +121,7 @@ namespace Testplan {
             [DataMember(Name="applyBest")] public bool applyBest;
         }
 
-        internal static ScanFrame[] Prepare(string payload,string metric,out bool applyBest) {
+        internal static ScanFrame[] Prepare(string payload,string metric,out bool applyBest,out bool includesVcom) {
             if(payload.Length>360000)throw new InvalidOperationException("模块扫描内容过长。");
             ScopedScan scan;
             using(var stream=new MemoryStream(Convert.FromBase64String(payload)))
@@ -121,8 +133,10 @@ namespace Testplan {
                 throw new InvalidOperationException("模块扫描内容无效。");
             bool gray=scan.gray!="-";
             applyBest=scan.applyBest;
-            if(applyBest&&(metric!="Flicker"||scan.template.Length==0||
-               !scan.labels.Any(label=>label.StartsWith("VCOM/",StringComparison.OrdinalIgnoreCase))))
+            var vcomColumns=scan.labels.Select((label,index)=>new {label,index})
+                .Where(column=>column.label.StartsWith("VCOM/",StringComparison.OrdinalIgnoreCase)).ToArray();
+            includesVcom=vcomColumns.Length>0;
+            if(applyBest&&(metric!="Flicker"||scan.template.Length==0||!includesVcom))
                 throw new InvalidOperationException("只有包含 Vcom 的 Flicker 扫描支持下发最佳测点。");
             int columns=scan.labels.Length+(gray?1:0);
             if(scan.values.Any(row=>row==null||row.Length!=columns*2||!Regex.IsMatch(row,@"\A[0-9A-F]*\z")) ||
@@ -149,7 +163,9 @@ namespace Testplan {
                 if(gray)data.Add(PatternFrame(scan.gray,row.Substring(row.Length-2)));
                 var parameters=string.Join(" / ",scan.labels.Select((label,i)=>label+"="+row.Substring(i*2,2)));
                 if(gray)parameters+=(parameters.Length==0?"":" / ")+"灰阶="+Convert.ToInt32(row.Substring(row.Length-2),16);
-                return new ScanFrame {Data=data,Parameters=parameters};
+                var vcomValues=scan.applyBest?vcomColumns.ToDictionary(column=>column.label.ToUpperInvariant(),
+                    column=>row.Substring(column.index*2,2)):null;
+                return new ScanFrame {Data=data,Parameters=parameters,VcomValues=vcomValues};
             }).ToArray();
         }
 

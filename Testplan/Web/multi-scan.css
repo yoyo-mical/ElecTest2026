@@ -774,3 +774,16 @@
 .project-editor .pe-step-context button:hover:not(:disabled),
 .project-editor .pe-step-context button:focus-visible {background:var(--theme-tint)}
 .project-editor .pe-step-context button:disabled {opacity:.45;cursor:default}
+
+.pe-editor-title {display:flex;align-items:center;gap:12px}
+
+.script-parameter-token {background:#ffe568;color:#302500}
+.script-source-stack {position:relative;display:flex;flex:1;min-width:0;min-height:0}
+#code .script-source-ink {position:absolute;inset:0 auto auto 0;margin:0;overflow:hidden;pointer-events:none}
+#code .script-source-stack textarea {position:relative;background:transparent;color:transparent;caret-color:var(--theme-text)}
+#code .script-source-stack textarea::selection {background:#559dff55;color:transparent}
+@media (forced-colors:active) {
+ #code .script-source-ink {display:none}
+ #code .script-source-stack textarea {color:CanvasText}
+ .script-parameter-token {background:Mark;color:MarkText}
+}
