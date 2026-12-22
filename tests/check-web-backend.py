@@ -45,6 +45,13 @@ AA 01 01 02 02 10 01 03 02 20 0F 00 12 48 AA 02 00 01 00 40 0F 00 12 48
 AA 01 01 02 02 11 01 03 02 22 0F 00 12 48 AA 02 00 01 00 60 0F 00 12 48
 AA 01 01 02 02 12 01 03 02 24 0F 00 12 48 AA 02 00 01 00 80 0F 00 12 48
 AA 01 01 02 02 11 01 03 02 22 0F 00 12 48 AA 02 00 01 00 60 0F 00 12 48
+AA 01 01 02 02 10 01 03 02 20 0F 00 12 48 AA 02 00 01 00 40 0F 00 12 48
+AA 01 01 02 02 11 01 03 02 22 0F 00 12 48 AA 02 00 01 00 60 0F 00 12 48
+AA 01 01 02 02 12 01 03 02 24 0F 00 12 48 AA 02 00 01 00 80 0F 00 12 48
+AA 01 01 02 02 10 01 03 02 20 0F 00 12 48 AA 02 00 01 00 40 0F 00 12 48
+AA 01 01 02 02 11 01 03 02 22 0F 00 12 48 AA 02 00 01 00 60 0F 00 12 48
+AA 01 01 02 02 12 01 03 02 24 0F 00 12 48 AA 02 00 01 00 80 0F 00 12 48
+AA 01 01 02 02 3A 01 03 02 24 0F 00 12 48
 '''),received.hex(' ')
    print('PASS actual virtual serial bytes: pattern preset, RGB 128/0/0, Gray 255/255/255, RGB 128/0/0, manual HEX 01/02, ASCII Read+CRLF, all 11 allowlisted additional preset byte sequences and original Bar255 0x20; paused preset/selection/RGB/Gray writes; preview-only frame sends no bytes')
   finally:os.close(master);os.close(slave)

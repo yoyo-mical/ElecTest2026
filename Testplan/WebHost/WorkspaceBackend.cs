@@ -33,10 +33,9 @@ namespace Testplan {
                 DataChart.fs.intevent+=ResetPoints;DataChart.fs.intstrstrevent+=AppendPoint;
             }catch{Dispose();throw;}
         }
-        private static string MetricFor(string test){return test=="VCOM"||test=="Flicker"||test=="MultiScan Flicker"?(CA410.FMAcheck=="true"?"FMA":"JEITA"):"Lv";}
         private void CompleteCurrent(){if(currentGroup!=null)currentGroup.completed=true;}
         internal void BeginMeasurement(string test){
-            if(currentGroup==null||currentGroup.completed||currentGroup.testKey!=test||currentGroup.metric!=MetricFor(test)||results.IsDeleted(currentGroup.runId)){
+            if(currentGroup==null||currentGroup.completed||currentGroup.testKey!=test||currentGroup.metric!=DataChart.MetricFor(test)||results.IsDeleted(currentGroup.runId)){
                 CompleteCurrent();Control.Flickerset=Control.Lvset=0;
             }
         }
@@ -47,16 +46,16 @@ namespace Testplan {
         }
         private void ResetPoints(int series){AppLicense.Ensure();
             var incoming=DataChart.CurrentTest??"";
-            if(currentGroup!=null&&!currentGroup.completed&&(incoming=="Lv"||incoming=="Flicker")&&currentGroup.testKey==incoming&&currentGroup.metric==MetricFor(incoming)&&!results.IsDeleted(currentGroup.runId)){
+            if(currentGroup!=null&&!currentGroup.completed&&(incoming=="Lv"||incoming=="Flicker")&&currentGroup.testKey==incoming&&currentGroup.metric==DataChart.MetricFor(incoming)&&!results.IsDeleted(currentGroup.runId)){
                 points.Clear();points.AddRange(currentGroup.points);return;
             }
             CompleteCurrent();points.Clear();
             if(renumberPending&&!results.Raw.Any(g=>!g.completed)){nextDisplay=0;batch++;renumberPending=false;}
-            var test=DataChart.CurrentTest??"";var metric=MetricFor(test);
-            currentGroup=new WebMeasurementGroup{runId=++nextGroup,displayNumber=++nextDisplay,batch=batch,completed=false,expectedCount=DataChart.ExpectedCount,testKey=test,title=test,metric=metric,unit=metric=="FMA"?"%":metric=="JEITA"?"dB":"cd/m²",hex=!(test=="Gamma"||test=="Lv"||test=="Flicker"||test.StartsWith("MultiScan ")),axisX=test=="Gamma"?"灰阶（0–255）":test.StartsWith("MultiScan ")?"测点序号":(test=="Lv"||test=="Flicker")?"采样序号":"参数码值（HEX）"};results.Raw.Add(currentGroup);
+            var test=DataChart.CurrentTest??"";var metric=DataChart.MetricFor(test);
+            currentGroup=new WebMeasurementGroup{runId=++nextGroup,displayNumber=++nextDisplay,batch=batch,completed=false,expectedCount=DataChart.ExpectedCount,testKey=test,title=test,metric=metric,unit=DataChart.UnitFor(metric),hex=!(test=="Gamma"||test=="Lv"||test=="Flicker"||test.StartsWith("MultiScan ")),axisX=test=="Gamma"?"灰阶（0–255）":test.StartsWith("MultiScan ")?"测点序号":(test=="Lv"||test=="Flicker")?"采样序号":"参数码值（HEX）"};results.Raw.Add(currentGroup);
         }
         private void AppendPoint(int series,string x,string y){AppLicense.Ensure();double value;if(!double.TryParse(y,NumberStyles.Float,CultureInfo.CurrentCulture,out value)||double.IsNaN(value)||double.IsInfinity(value))throw new InvalidOperationException("原测量结果不是有效数值。");
-            if(currentGroup==null||currentGroup.completed||results.IsDeleted(currentGroup.runId)||currentGroup.testKey!=DataChart.CurrentTest||currentGroup.metric!=MetricFor(DataChart.CurrentTest))ResetPoints(series);
+            if(currentGroup==null||currentGroup.completed||results.IsDeleted(currentGroup.runId)||currentGroup.testKey!=DataChart.CurrentTest||currentGroup.metric!=DataChart.MetricFor(DataChart.CurrentTest))ResetPoints(series);
             int index=currentGroup.points.Count+1;if(!currentGroup.hex&&currentGroup.testKey!="Gamma")x=index.ToString(CultureInfo.InvariantCulture);
             points.Add(new WebPoint{index=index,x=x,y=value,parameters=Control.WebScanParameters});currentGroup.points.Add(new WebPoint{index=index,x=x,y=value,parameters=Control.WebScanParameters});
         }
@@ -77,9 +76,10 @@ namespace Testplan {
         }
         private WebReply EditResults(WebRequest request){
             var args=request.args??new WebArguments();
+            bool safelyPaused=Busy&&RunningRecipe&&recipe.WebPauseRequested&&recipe.WebPaused;
             if(request.operation=="results.deleteGroups")results.DeleteGroups(args.groupIds);
-            else if(request.operation=="results.deletePoints")results.DeletePoints(args.runId,args.pointIds);
-            else results.Undo();
+            else if(request.operation=="results.deletePoints")results.DeletePoints(args.runId,args.pointIds,safelyPaused);
+            else results.Undo(safelyPaused);
             if(results.Snapshot().Count==0&&!results.Raw.Any(g=>!g.completed))renumberPending=true;
             else if(results.Snapshot().Count>0)renumberPending=false;
             return new WebReply{id=request.id,ok=true,state=Snapshot()};
@@ -92,7 +92,7 @@ namespace Testplan {
             state.bestVcomRevision=recipe.WebBestVcomRevision;
             state.bestVcom=recipe.WebBestVcom;
             state.currentRunId=currentGroup!=null?currentGroup.runId:0;state.resultUndoCount=results.UndoCount;state.points.AddRange(results.Snapshot().Where(g=>g.runId==state.currentRunId).SelectMany(g=>g.points));
-            state.metric=(state.test=="VCOM"||state.test=="Flicker")?(CA410.FMAcheck=="true"?"FMA":"JEITA"):"Lv";state.unit=state.metric=="FMA"?"%":state.metric=="JEITA"?"dB":"cd/m²";
+            state.metric=DataChart.MetricFor(state.test);state.unit=DataChart.UnitFor(state.metric);
             if(currentGroup!=null){state.metric=currentGroup.metric;state.unit=currentGroup.unit;}
             state.groups.AddRange(results.Snapshot());state.allGroups.AddRange(results.Snapshot(true));
             return state;
@@ -124,9 +124,13 @@ namespace Testplan {
             }
             var args=request.args??new WebArguments();
             serial.WebApply(args.fields);meter.WebApply(args.fields);arm.WebApply(args.fields);recipe.WebApply(args);pattern.WebApply(args.fields);
-            if(operation=="recipe.run"||operation=="recipe.current"||operation=="recipe.step")arm.WebPrepareModuleIndex();
             bool execution=operation=="recipe.run"||operation=="recipe.current"||operation=="recipe.step";
-            if(execution){recipe.WebValidateGoto();CompleteCurrent();Control.Flickerset=Control.Lvset=0;}
+            if(execution||operation=="arm.download")arm.WebEnsureCompleteCode();
+            if(execution)arm.WebPrepareModuleIndex();
+            if(execution){
+                recipe.WebValidateGoto();CompleteCurrent();Control.Flickerset=Control.Lvset=0;
+                recipe.WebPanelVcomDefaults=args.panelVcomDefaults;
+            }
             Busy=true;RunningRecipe=execution;UART.WebJournalSummary=execution;Control.WebExecuting=execution;
             try {
                 if(operation=="chart.export")ExportChart();
@@ -141,7 +145,11 @@ namespace Testplan {
                 else if(operation.StartsWith("pattern.",StringComparison.Ordinal))pattern.WebAction(operation,args);
                 else if(operation!="set")throw new InvalidOperationException("未允许的本机操作。");
                 AppLicense.Ensure();
-            } finally {Control.WebExecuting=false;UART.WebJournalSummary=false;if(execution){recipe.WebStop();CompleteCurrent();}RunningRecipe=false;Busy=false;}
+            } finally {
+                Control.WebExecuting=false;UART.WebJournalSummary=false;
+                if(execution){recipe.WebPanelVcomDefaults=null;recipe.WebStop();CompleteCurrent();}
+                RunningRecipe=false;Busy=false;
+            }
             return new WebReply{id=request.id,ok=true,state=Snapshot(),recipeRuns=operation=="recipe.format"||operation=="recipe.import"||operation=="recipe.add"?recipe.WebRichText():null};
         }
         private static string CsvCell(string value){

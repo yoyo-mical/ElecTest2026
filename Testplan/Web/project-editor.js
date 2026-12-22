@@ -177,6 +177,7 @@ window.openProjectEditor=function(api){
  function button(parent,label,fn,active=false){const el=document.createElement('button');el.textContent=label;el.onclick=fn;el.setAttribute('aria-pressed',String(active));parent.append(el);return el;}
  function action(id,fn){get(id).onclick=async()=>{if(busy)return;try{await fn();}catch(e){note(e.message);}};}
  let parameterDraft=[];
+ const projectsKeepingLastVcom=new Set();
  function codeDefinitions(){
   return ElecCode.definitions(body.value,JSON.stringify(parameterDraft),get('hex').value.trim().toUpperCase());
  }
@@ -190,8 +191,9 @@ window.openProjectEditor=function(api){
   details.hidden=!axes.length;get('noParameters').hidden=!!axes.length;get('hexLabel').hidden=true;
   content.replaceChildren();
   for(const {module,key,config} of axes){
-   const row=document.createElement('label'),value=document.createElement('input'),options=document.createElement('input');
-   row.append(module+' / '+key+' ',value,options);value.value=config.value;
+   const row=document.createElement('div'),value=document.createElement('input'),options=document.createElement('input');
+   row.className='pe-parameter-row';
+   row.append(module+' / '+key+' ',value);value.value=config.value;
    value.placeholder='默认值（HEX）';value.maxLength=2;value.setAttribute('aria-label',module+' / '+key+' 默认值');
    options.value=config.options.join(', ');options.placeholder='允许档位，例如 00, 30, 20';
    options.setAttribute('aria-label',module+' / '+key+' 档位');
@@ -201,13 +203,60 @@ window.openProjectEditor=function(api){
     group.values[key]={value:value.value.trim().toUpperCase(),options:options.value.split(/[\s,，]+/).filter(Boolean).map(v=>v.toUpperCase().padStart(2,'0'))};
     if(!scoped&&axes.length===1)get('hex').value=value.value;
    }
-   value.oninput=options.oninput=update;content.append(row);
+   value.oninput=options.oninput=update;
+   if(module.toUpperCase()==='VCOM'&&/VCOM/i.test(key)){
+    const readback=document.createElement('button');
+    row.classList.add('pe-readback-parameter');
+    readback.type='button';readback.textContent='使用回读值';
+    readback.setAttribute('aria-label',module+' / '+key+' 使用回读值');
+    readback.onclick=()=>{
+     const info=state?.bootInfo;
+     const code=state?.serialConnected&&info?.connected?info.fields?.vcom:null;
+     if(!code){note('当前设备未读到 VCOM 码值，可手动填写默认值。');return;}
+     const hex=/^0x0*([0-9A-F]{1,2})$/i.exec(code)?.[1];
+     if(!hex){note('回读值 '+code+' 无法直接填入两位 HEX 默认值，请手动填写。');return;}
+     const normalized=hex.toUpperCase().padStart(2,'0');
+     const allowed=options.value.split(/[\s,，]+/).filter(Boolean).map(value=>value.toUpperCase().padStart(2,'0'));
+     if(allowed.length&&!allowed.includes(normalized)){note('回读值 '+normalized+' 不在此参数的允许档位内。');return;}
+     value.value=normalized;
+     value.dispatchEvent(new Event('input',{bubbles:true}));
+     note('已填入回读值 '+normalized+'，保存 Code 后生效。');
+    };
+    row.append(readback);
+   }
+   row.append(options);content.append(row);
   }
  }
  function current(){
   const row=[product,get('name').value.trim(),kind===1?get('hex').value.trim().toUpperCase():[...get('refs').querySelectorAll(':checked')].map(el=>el.value).join('; '),body.value];
   if(kind===1&&parameterDraft.length)row.push(JSON.stringify(codeDefinitions()));
   return row;
+ }
+ function referencedCode(){
+  const chosen=[...get('refs').querySelectorAll(':checked')].map(el=>el.value);
+  return tables[1].filter(row=>row[0]===product&&chosen.includes(row[1]));
+ }
+ function needsVcomFallback(text,code){
+  const line=text.trim(),scoped=ElecCode.readStep(line),legacy=ElecCode.readLegacyScan(line);
+  const [name,...args]=line.split(/\s+/);
+  let labels=[];
+  if(scoped?.metric==='Flicker'&&!scoped.applyBest)
+   labels=(scoped.labels||[]).filter(label=>typeof label==='string'&&/^VCOM\//i.test(label));
+  else if((name.toUpperCase()==='VCOM'&&args.length>=4&&args[4]?.toLowerCase()!=='true')||
+   (legacy?.metric==='Flicker'&&legacy.axes.includes('VCOM')))labels=['VCOM/VCOM'];
+  if(!labels.length)return false;
+  const defaults=new Set(code.flatMap(row=>ElecCode.definitions(row[3],row[4],row[2]))
+   .filter(({module})=>module.toUpperCase()==='VCOM')
+   .flatMap(({values})=>Object.entries(values).filter(([,parameter])=>parameter.value)
+    .map(([key])=>'VCOM/'+key)));
+  return labels.some(label=>!defaults.has(label.toUpperCase()));
+ }
+ async function confirmVcomFallback(){
+  if(projectsKeepingLastVcom.has(product))return true;
+  const accepted=await ElecConfirm('当前项目缺少默认 Vcom。未勾选「下发最佳 Vcom」时，扫描结束后会保留末点值。确认后可继续编写此项目的 Recipe。',
+   {title:'未设置默认 Vcom',submit:'确定'});
+  if(accepted)projectsKeepingLastVcom.add(product);
+  return accepted;
  }
  function showRecipeView(view){
   closeStepMenu();
@@ -233,20 +282,20 @@ window.openProjectEditor=function(api){
   if(table)showSelectedParameters();
   else scrollSource();
  }
- function bestVcomText(enabled){return enabled?'下发最佳 Vcom':'保留最后测点的 Vcom';}
+ function bestVcomText(enabled){return enabled?'下发最佳 Vcom':'恢复 Panel 默认 Vcom（未设则保留末点）';}
  function scanWritebackText(scan){
+  if(scan.metric!=='Flicker'||!scan.labels?.some(label=>/^VCOM\//i.test(label)))return '';
   const axes=scan?.settings?.axes?.filter(axis=>axis.selected);
-  if(scan?.metric!=='Flicker'||!axes?.some(axis=>!axis.gray&&axis.block.toUpperCase()==='VCOM'))return '';
-  if(axes.length===1)return bestVcomText(scan.applyBest===true);
-  return scan.applyBest?'下发 Flicker 最佳整组参数':'保留最后测点的整组参数';
+  return scan.applyBest&&axes?.length>1?'下发 Flicker 最佳整组参数':bestVcomText(scan.applyBest===true);
  }
  function describeStep(line){
   const step=ElecCode.readStep(line);
   if(step&&Array.isArray(step.modules)&&Array.isArray(step.values)){
    const type=step.metric==='-'?'下发 Code':'参数扫描';
    const subject=[...step.modules,...(step.gray!=='-'?['图案灰阶']:[])].join(' + ');
+   if(step.needsCode)return [type,[subject,ElecCode.singleScanCodeRange(step),'待补齐 Code'].filter(Boolean).join(' · ')];
    const setting=scanWritebackText(step);
-   return [type,step.metric==='-'?subject:[subject,step.values.length+' 点',step.metric,displayTime(step.time),setting].filter(Boolean).join(' · ')];
+   return [type,step.metric==='-'?subject:[subject,ElecCode.singleScanCodeRange(step),step.values.length+' 点',step.metric,displayTime(step.time),setting].filter(Boolean).join(' · ')];
   }
   const [name,...args]=line.trim().split(/\s+/);
   if(name==='DelayMs')return ['延时',displayTime(args[0])];
@@ -255,7 +304,11 @@ window.openProjectEditor=function(api){
   if(name==='Lv'||name==='Flicker')return [name==='Lv'?'Lv · 测亮度':'Flicker · 测闪烁','测量一次'];
   if(name==='Position')return ['Position · 移动位置','运行时提示移动位置'];
   if(name==='Pattern')return ['图案',args.join(' ')];
-  if(name==='MultiScan'&&args.length>=5)return ['多参数扫描',[args[3],args[4].split(';').length+' 点',args[1],displayTime(args[0])].join(' · ')];
+  if(name==='MultiScan'&&args.length>=5){
+   const scan=ElecCode.readLegacyScan(line.trim());
+   const setting=scan?.metric==='Flicker'&&scan.axes.includes('VCOM')?bestVcomText(false):'';
+   return ['多参数扫描',[args[3],ElecCode.singleScanCodeRange(scan),args[4].split(';').length+' 点',args[1],displayTime(args[0]),setting].filter(Boolean).join(' · ')];
+  }
   if(/^(CKH|CKV|VGH|VGL|VCOM)$/i.test(name)&&args.length>=4){
    const summary=args[0]+' → '+args[1]+' · 步长 '+args[2]+' · '+displayTime(args[3]);
    return [name+' 单参数扫描',name.toUpperCase()==='VCOM'?summary+' · '+bestVcomText(args[4]?.toLowerCase()==='true'):summary];
@@ -731,22 +784,29 @@ window.openProjectEditor=function(api){
    applyBest.style.width='auto';
    applyBest.checked=previous[4]?.toLowerCase()==='true';
   }
-  addApply(()=>{
+  addApply(async()=>{
    if(![...values,delay].every(control=>control.reportValidity()))return;
    if(parseInt(values[2].value,16)===0){note('步长必须大于 0。');return;}
-   applyStep([type,...values.map(control=>control.value.toUpperCase()),String(readTime(delay)),...(isVcom?[String(applyBest.checked)]:previous.slice(4))].join(' '));
+   const text=[type,...values.map(control=>control.value.toUpperCase()),String(readTime(delay)),...(isVcom?[String(applyBest.checked)]:previous.slice(4))].join(' ');
+   const fallback=needsVcomFallback(text,referencedCode());
+   if(fallback&&!await confirmVcomFallback())return;
+   applyStep(text);
+   if(fallback)note('未设置默认 Vcom，扫描结束后保留末点值。');
   });
  }
  function configureStep(mode,index=null){
   const lines=body.value.split('\n');
   const saved=index===null?null:ElecCode.readStep(lines[index]);
-  const chosen=[...get('refs').querySelectorAll(':checked')].map(el=>el.value);
-  const code=tables[1].filter(row=>row[0]===product&&chosen.includes(row[1]));
+  const code=referencedCode();
   const script=api.combine(code);
   window.openVariableScan({kind:saved?.metric==='-'?'send':mode,saved,product,timeUnit,script:saved?.settings?.script??script,
    definitions:saved?.settings?.definitions??code.flatMap(row=>ElecCode.definitions(row[3],row[4],row[2])),
-   save:text=>{
+   save:async text=>{
+    const fallback=needsVcomFallback(text,code);
+    if(fallback&&!await confirmVcomFallback())return false;
     writeStep(text,index);
+    if(fallback)note('未设置默认 Vcom，扫描结束后保留末点值。');
+    return true;
    }});
  }
  function draw(row){
@@ -832,23 +892,21 @@ window.openProjectEditor=function(api){
   ];
   const modal=document.createElement('dialog');
   modal.className='project-editor pe-template-dialog';
-  modal.innerHTML='<header><h2>从模板添加 Recipe</h2><button data-close>关闭</button></header><section><label>模板来源 <select></select></label><button data-all>全选可添加项</button><div class="pe-template-list"></div></section><footer><span role="status"></span><button class="primary" data-apply>添加到当前项目</button></footer>';
+  modal.innerHTML='<header><h2>从模板添加 Recipe</h2><button data-close>关闭</button></header><section><label>模板来源 <select></select></label><button data-all>全选可添加项</button><div class="pe-template-bindings"></div><div class="pe-template-list"></div></section><footer><span role="status"></span><button class="primary" data-apply>添加到当前项目</button></footer>';
   const find=selector=>modal.querySelector(selector);
-  const source=find('select'),list=find('.pe-template-list'),status=find('[role=status]'),apply=find('[data-apply]');
+  const source=find('select'),list=find('.pe-template-list'),bindings=find('.pe-template-bindings'),status=find('[role=status]'),apply=find('[data-apply]');
   const sources=[...new Set(tables[2].map(row=>row[0]))];
   source.append(new Option('基础测试',''),...sources.map(name=>new Option(name,name)));
   const names=new Set(items().map(row=>row[1]));
   const codes=tables[1].filter(row=>row[0]===product);
   const signatures=new Map();
-  let choices=[];
-  function legacySignature(code){
-   if(!code)return '';
+  let choices=[],plan=new Map();
+  function signatureFor(code){
    if(!signatures.has(code)){
     let signature='';
     try{
-     const {blocks,outside}=ElecCode.parse(code[3]);
-     if(!outside.length&&blocks.length&&blocks.every(block=>ElecCode.legacy.test(block.name)
-       &&block.parameters.has(block.name.toUpperCase()))){
+     const {blocks}=ElecCode.parse(code[3]);
+     if(blocks.length){
       signature=JSON.stringify(blocks.map(block=>[block.name.toUpperCase(),[...block.parameters.keys()].sort()]).sort());
      }
     }catch{}
@@ -856,25 +914,45 @@ window.openProjectEditor=function(api){
    }
    return signatures.get(code);
   }
+  function makePlan(rows){
+   const available=tables[1].filter(code=>code[0]===source.value);
+   const needed=new Set(rows.flatMap(row=>refs(row[2])));
+   const reserved=new Set([...codes,...available].map(code=>code[1]));
+   const result=new Map();
+   for(const row of available){
+    const name=row[1];
+    if(codes.length&&!needed.has(name))continue;
+    const signature=signatureFor(row);
+    const matches=codes.filter(code=>signature?signatureFor(code)===signature:code[3]===row[3]);
+    const collision=codes.some(code=>code[1]===name);
+    let draftName=name;
+    if(collision){
+     draftName=name+'（待填写）';
+     for(let number=2;reserved.has(draftName);number++)draftName=name+'（待填写 '+number+'）';
+     reserved.add(draftName);
+    }
+    const skeleton=[product,draftName,'',ElecCode.codeSkeleton(row[3])];
+    const ambiguous=matches.length>1||collision&&!matches.some(code=>code[1]===name);
+    result.set(name,{matches,skeleton,ambiguous,target:ambiguous?null:matches[0]||skeleton});
+   }
+   return result;
+  }
   function dependency(row){
-   const lines=row[3].split(/\r?\n/).map(line=>line.trim());
-   if(lines.some(line=>/^ScopedScan(?:\s|$)/i.test(line)))
-    return {blocked:'含内嵌 Code，请在目标项目重新配置扫描或下发步骤'};
-   const sourceCodes=tables[1].filter(code=>code[0]===row[0]);
+   const original=row[3].split(/\r?\n/);
+   const lines=original.map(line=>line.trim());
+   const draftLines=lines.map(line=>/^ScopedScan(?:\s|$)/i.test(line)?ElecCode.draftStep(line):line);
+   if(draftLines.some(line=>line===null))return {blocked:'内嵌扫描格式无效'};
    const resolved=[],mappings=[],missing=[],ambiguous=[];
    for(const name of refs(row[2])){
-    const exact=codes.find(code=>code[1]===name);
-    if(exact){resolved.push(exact);continue;}
-    const signature=legacySignature(sourceCodes.find(code=>code[1]===name));
-    const matches=signature?codes.filter(code=>legacySignature(code)===signature):[];
-    if(matches.length===1){
-     resolved.push(matches[0]);mappings.push(name+' → '+matches[0][1]);
-    }else if(matches.length>1)ambiguous.push(name+'（'+matches.map(code=>code[1]).join('、')+'）');
-    else missing.push(name);
+    const binding=plan.get(name);
+    if(!binding){missing.push(name);continue;}
+    if(!binding.target){ambiguous.push(name);continue;}
+    resolved.push(binding.target);
+    if(binding.target!==binding.skeleton&&binding.target[1]!==name)mappings.push(name+' → '+binding.target[1]);
    }
    const problems=[];
-   if(missing.length)problems.push('缺少 Code：'+missing.join('、'));
-   if(ambiguous.length)problems.push('有多个匹配 Code：'+ambiguous.join('、'));
+   if(missing.length)problems.push('来源项目缺少 Code：'+missing.join('、'));
+   if(ambiguous.length)problems.push('请先选择 Code：'+ambiguous.join('、'));
    if(problems.length)return {blocked:problems.join('；')};
    const targetCodes=[...new Set(resolved)];
    const scanned=new Set(lines.flatMap(line=>{
@@ -892,31 +970,54 @@ window.openProjectEditor=function(api){
     const unresolved=[...scanned].filter(key=>!blocks.some(block=>block.name.toUpperCase()===key&&block.parameters.has(key)));
     if(unresolved.length)return {blocked:'缺少扫描模块或参数：'+unresolved.join('、')};
    }
-   return {references:targetCodes.map(code=>code[1]).join('; '),mappings};
+   const definitions=targetCodes.flatMap(code=>ElecCode.definitions(code[3],code[4],code[2]));
+   return {references:targetCodes.map(code=>code[1]).join('; '),mappings,
+    skeletons:targetCodes.filter(code=>!codes.includes(code)),
+    recipe:draftLines.map((line,index)=>/^ScopedScan\s/.test(line)
+     ?ElecCode.bindDraftStep(line,script,definitions):original[index]).join('\n')};
   }
   function update(){
    const count=choices.filter(choice=>choice.check.checked).length;
    apply.disabled=!count;
    status.textContent='当前项目：'+product+' · 已选 '+count+' 项';
   }
-  function drawTemplates(){
+  function drawTemplates(rows){
+   const previous=new Map(choices.map(choice=>[choice.row,[choice.name.value,choice.check.checked]]));
    choices=[];
    list.replaceChildren();
-   for(const row of source.value?tables[2].filter(item=>item[0]===source.value):standard){
-    const {blocked,references,mappings}=dependency(row),duplicate=names.has(row[1]);
+   for(const row of rows){
+    const {blocked,references,mappings,skeletons,recipe}=dependency(row),duplicate=names.has(row[1]);
     const entry=document.createElement('div'),check=document.createElement('input'),label=document.createElement('label');
     const name=document.createElement('input'),info=document.createElement('small');
-    check.type='checkbox';check.disabled=Boolean(blocked);check.onchange=update;
+    check.type='checkbox';check.disabled=Boolean(blocked);check.checked=!blocked&&Boolean(previous.get(row)?.[1]);check.onchange=update;
     label.append(check,row[1]);
-    name.value=row[1];name.setAttribute('aria-label',row[1]+' 添加名称');name.disabled=Boolean(blocked);
+    name.value=previous.get(row)?.[0]??row[1];name.setAttribute('aria-label',row[1]+' 添加名称');name.disabled=Boolean(blocked);
     const binding=mappings?.length?'匹配 Code：'+mappings.join('、'):references?'引用 Code：'+references:'可直接添加';
-    info.textContent=blocked||((duplicate?'同名，改名后可添加 · ':'')+binding);
+    info.textContent=blocked||[(duplicate?'同名，改名后可添加':''),binding,
+     skeletons?.length?'补建骨架：'+skeletons.map(code=>code[1]).join('、'):''].filter(Boolean).join(' · ');
     entry.append(label,info,name);list.append(entry);
-    choices.push({row,check,name,references});
+    choices.push({row,check,name,references,skeletons,recipe});
    }
    update();
   }
-  source.onchange=drawTemplates;
+  function chooseSource(){
+   const rows=source.value?tables[2].filter(item=>item[0]===source.value):standard;
+   choices=[];plan=makePlan(rows);bindings.replaceChildren();
+   for(const [name,binding] of plan){
+    if(!binding.ambiguous)continue;
+    const label=document.createElement('label'),select=document.createElement('select');
+    select.setAttribute('aria-label',name+' 关联 Code');
+    select.append(new Option('请选择',''),...binding.matches.map((code,index)=>new Option('使用 '+code[1],String(index))),
+     new Option('新建骨架 · '+binding.skeleton[1],'new'));
+    select.onchange=()=>{
+     binding.target=select.value==='new'?binding.skeleton:select.value===''?null:binding.matches[Number(select.value)];
+     drawTemplates(rows);
+    };
+    label.append(name,select);bindings.append(label);
+   }
+   drawTemplates(rows);
+  }
+  source.onchange=chooseSource;
   find('[data-all]').onclick=()=>{
    choices.forEach(({check,name})=>{check.checked=!check.disabled&&!names.has(name.value.trim());});
    update();
@@ -925,23 +1026,26 @@ window.openProjectEditor=function(api){
   modal.onclose=()=>modal.remove();
   apply.onclick=async()=>{
    if(busy)return;
-   const next=structuredClone(tables),used=new Set(names),added=[];
-   for(const {row,name,references} of choices.filter(choice=>choice.check.checked&&!choice.check.disabled)){
+   const next=structuredClone(tables),used=new Set(names),added=[],drafts=new Set();
+   for(const {row,name,references,skeletons,recipe} of choices.filter(choice=>choice.check.checked&&!choice.check.disabled)){
     const value=name.value.trim();
     if(!value||/[;；\r\n]/.test(value)||used.has(value)){
      status.textContent='请填写有效且不重复的名称：'+(value||row[1]);name.focus();return;
     }
-    used.add(value);added.push([product,value,references,row[3]]);
+    used.add(value);added.push([product,value,references,recipe]);
+    skeletons.forEach(code=>drafts.add(code));
    }
    if(!added.length)return;
+   if(!codes.length)for(const {skeleton} of plan.values())drafts.add(skeleton);
+   next[1].push(...drafts);
    next[2].push(...added);
    modal.inert=true;
-   try{await write(next);modal.close();show(added[0]);note('已添加 '+added.length+' 个 Recipe 到 '+product);}
+   try{await write(next);modal.close();show(added[0]);note('已添加 '+added.length+' 个 Recipe'+(drafts.size?'，补建 '+drafts.size+' 条待填写的 Code':'')+'。');}
    catch(error){status.textContent=error.message;}
    finally{modal.inert=false;}
   };
   modal.addEventListener('cancel',event=>{if(busy)event.preventDefault();});
-  drawTemplates();
+  chooseSource();
   document.body.append(modal);modal.showModal();
  }
  async function save(asNew){
@@ -952,7 +1056,16 @@ window.openProjectEditor=function(api){
    const r=[...raw];
    if(asNew){const name=await ElecPrompt('新测试名称',r[1]);if(!name)return;r[1]=name.trim();}
    if(!r[1]||!r[3].trim()||/[;；\r\n]/.test(r[1]))throw Error('请填写有效名称和原文。');
-   if(kind===1){blocks(r[3]);if(r[2]&&!/^[\dA-F]{1,2}$/.test(r[2]))throw Error('默认值请输入 00 到 FF，或留空。');}
+   if(kind===1){
+    blocks(r[3]);if(r[2]&&!/^[\dA-F]{1,2}$/.test(r[2]))throw Error('默认值请输入 00 到 FF，或留空。');
+    r[3]=ElecCode.completeDraftCode(r[3]);
+   }
+   if(kind===2&&!projectsKeepingLastVcom.has(product)){
+    const previous=asNew?'':items().find(row=>row[1]===original)?.[3]||'';
+    const code=next[1].filter(row=>row[0]===product&&refs(r[2]).includes(row[1]));
+    const existing=new Set(previous.split('\n').map(line=>line.trim()));
+    if(r[3].split('\n').some(line=>!existing.has(line.trim())&&needsVcomFallback(line,code))&&!await confirmVcomFallback())return;
+   }
    if(seen.has(r[1]))throw Error('本批次名称重复：'+r[1]+'，请逐项命名。');seen.add(r[1]);
    const idx=next[kind].findIndex(x=>x[0]===product&&x[1]===r[1]);
    if(idx>=0&&r[1]!==original||idx>=0&&asNew){if(asNew)throw Error('名称已存在。');if(!await ElecConfirm('替换 '+product+' 中已有的 '+r[1]+'？'))return;}
@@ -1059,7 +1172,7 @@ window.openProjectEditor=function(api){
   try{
    const opened=await api.openOther();
    if(!opened)return;
-   tables=opened.tables;product=opened.selected;
+   tables=opened.tables;product=opened.selected;projectsKeepingLastVcom.clear();
    dialog.querySelector('.pe-project small').textContent=opened.path;
    search.value='';show(items()[0]);
    note('已打开 '+opened.path);

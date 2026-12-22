@@ -187,5 +187,69 @@ with scope['sync_playwright']() as playwright:
         assert request['args']['fields']['serial.send'] == frame
     if args.screenshots:
         panel.screenshot(path=str(args.screenshots / 'pattern-library-saved-variants.png'))
+    panel.locator('[data-expand]').click()
+    before = len(page.evaluate(writes))
+
+    def edit_variants():
+        open_organizer.click()
+        listing.get_by_role('button', name='RG 62', exact=True).click()
+        organizer.get_by_role('button', name='重命名图案').click()
+        page.get_by_role('textbox', name='重命名图案').fill('黄色校准')
+        page.locator('.pe-discard-dialog').get_by_role('button', name='确认').click()
+        expect(listing.get_by_role('button', name='黄色校准', exact=True)).to_be_visible()
+        listing.get_by_role('button', name='纯灰 32', exact=True).click()
+        organizer.get_by_role('button', name='删除图案').click()
+        page.locator('.pe-discard-dialog').get_by_role('button', name='删除', exact=True).click()
+        expect(listing.get_by_role('button', name='纯灰 32', exact=True)).to_have_count(0)
+
+    edit_variants()
+    organizer.get_by_role('button', name='取消', exact=True).click()
+    expect(panel.get_by_role('button', name='RG 62', exact=True)).to_be_visible()
+    expect(panel.get_by_role('button', name='纯灰 32', exact=True)).to_be_visible()
+    edit_variants()
+    organizer.get_by_role('button', name='保存', exact=True).click()
+    assert len(page.evaluate(writes)) == before
+    page.reload()
+    page.wait_for_function('testRequests.some(r => r.operation === "project.load")')
+    panel.get_by_role('button', name='实测常用', exact=True).click()
+    expect(panel.get_by_role('button', name='纯灰 32', exact=True)).to_have_count(0)
+    panel.get_by_role('button', name='黄色校准', exact=True).click()
+    page.wait_for_function(writes + '.length===1')
+    assert page.evaluate(writes)[0]['args']['fields']['serial.send'] == rgb_frame
+    panel.locator('[data-expand]').click()
+    panel.get_by_role('button', name='常用', exact=True).click()
+    for pattern_id, label, frame in [
+        ('preset.halfblack', '背景灰阶', 'AA 02 00 5E 00 40 00 00 0F 00 12 48'),
+        ('preset.halfwhite', '背景灰阶', 'AA 02 00 5E 00 40 00 FF 0F 00 12 48'),
+        ('pictureBox21', '背景灰阶', 'AA 02 00 02 00 40 0F 00 12 48'),
+        ('pictureBox24', '背景灰阶', 'AA 02 00 0A 00 40 0F 00 12 48'),
+        ('pictureBox30', '中间区域灰阶', 'AA 02 00 1E 00 40 0F 00 12 48'),
+    ]:
+        panel.locator(f'[data-pattern-id="{pattern_id}"]').click()
+        params.get_by_label(label, exact=True).fill('64')
+        assert params.locator('code').inner_text() == frame
+        params.get_by_role('button', name='应用到设备').click()
+        expect(params.get_by_text('已发送', exact=True)).to_be_visible()
+        request = page.evaluate(writes)[-1]
+        assert request['operation'] == 'serial.send' and request['args']['fields']['serial.send'] == frame
+    panel.locator('[data-pattern-id="preset.halfwhite"]').click()
+    params.get_by_label('背景灰阶', exact=True).fill('64')
+    save_pattern('半白框 64', 'AA 02 00 5E 00 40 00 FF 0F 00 12 48')
+    panel.get_by_role('button', name='常用', exact=True).click()
+    panel.locator('[data-pattern-id="pending.frame75white"]').click()
+    expect(params.get_by_role('button', name='应用到设备')).to_be_disabled()
+    expect(params.get_by_role('button', name='另存为图案')).to_have_count(0)
+    panel.locator('[data-pattern-id="pictureBox18"]').click()
+    for channel, value in [('R', '40'), ('G', '120'), ('B', '210')]:
+        params.get_by_label('中心窗 ' + channel, exact=True).fill(value)
+    assert params.locator('.fpga-window-center').evaluate(
+        'el=>getComputedStyle(el).backgroundColor') == 'rgb(40, 120, 210)'
+    color_frame = 'AA 02 00 80 00 28 00 78 00 D2 0F 00 12 48'
+    assert params.locator('code').inner_text() == color_frame
+    params.get_by_role('button', name='应用到设备').click()
+    expect(params.get_by_text('已发送', exact=True)).to_be_visible()
+    assert page.evaluate(writes)[-1]['args']['fields']['serial.send'] == color_frame
+    expect(params.get_by_text('背景色由设备固件设置，可调整中心窗 RGB。')).to_be_visible()
+    save_pattern('彩窗 40-120-210', color_frame)
     assert not errors, errors
     print('PASS pattern groups and ordering, save RGB/gray/Crosstalk/Flicker variants, persistence, and exact one-click device frames')

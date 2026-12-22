@@ -2,7 +2,7 @@
 // One DOM and one set of handlers: only presentation changes between the main and expanded workspaces.
 (() => {
  const panels=[...document.querySelectorAll('.panel')];
- for(const button of document.querySelectorAll('#code .mini-toolbar button,#recipe-format'))button.removeAttribute('title');
+ for(const button of document.querySelectorAll('#code .mini-toolbar button'))button.removeAttribute('title');
  function secondary(selector){for(const node of document.querySelectorAll(selector))node.dataset.workspaceSecondary='true';}
  secondary('#rx-demo,#serial-ascii,#uart .serial-manual-send');
  secondary('#ca .metric:nth-child(3),#ca .metric:nth-child(4),#ca .metric:nth-child(5),#ca .metric:nth-child(8)');

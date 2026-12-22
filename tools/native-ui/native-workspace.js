@@ -33,7 +33,7 @@
  function render(){
   renderRx();fitLuminance();
   const busy=!!state?.busy,authorized=!!state?.authorized,patternReady=!!state?.runningRecipe&&!!state?.paused&&!!state?.pauseRequested;
-  for(const button of $$('[data-action],#run-head,#run-current,#recipe-format,#choose-control-file,#bold-recipe,#italic-recipe,.pattern-card'))button.disabled=!authorized||busy&&!(patternReady&&button.classList.contains('pattern-card'))&&!['pause','reset','goto'].includes(button.dataset.action);
+  for(const button of $$('[data-action],#run-head,#run-current,#choose-control-file,#bold-recipe,#italic-recipe,.pattern-card'))button.disabled=!authorized||busy&&!(patternReady&&button.classList.contains('pattern-card'))&&!['pause','reset','goto'].includes(button.dataset.action);
   for(const [key,input]of fields)if(key.startsWith('pattern.'))input.disabled=!authorized||busy&&!patternReady||state?.enabled?.[key]===false;
   pause.disabled=!state?.runningRecipe;pause.dataset.action=state?.pauseRequested?'resume':'pause';pause.lastChild.textContent=state?.pauseRequested?'继续':'暂停';pause.onclick=safe(()=>command(state?.pauseRequested?'resume':'pause'));stop.disabled=!busy;
 

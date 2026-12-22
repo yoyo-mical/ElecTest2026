@@ -6,7 +6,7 @@
  // One ordered toolbar in both main and expanded layouts, retaining the original handlers.
  const edit=area.querySelector('.recipe-edit-toolbar'),run=area.querySelector('.recipe-run-controls'),tail=document.createElement('div');tail.className='recipe-toolbar recipe-edit-toolbar recipe-arrange-tools';
  const button=selector=>document.querySelector('#recipe '+selector),step=run.querySelector('[data-action=step]');step.lastChild.textContent='单步运行';
- const leading=[button('#recipe-format'),button('[data-action=import]'),button('[data-action=export-recipe]')],trailing=[button('[data-action=add]'),button('[data-action=up]'),button('[data-action=down]'),button('#bold-recipe'),button('#italic-recipe')];
+ const leading=[button('[data-action=import]'),button('[data-action=export-recipe]')],trailing=[button('[data-action=add]'),button('[data-action=up]'),button('[data-action=down]'),button('#bold-recipe'),button('#italic-recipe')];
  edit.replaceChildren(...leading);run.replaceChildren(button('#run-head'),button('#run-current'),step,button('#recipe-pause-toggle'),button('#native-stop'));tail.append(...trailing);area.replaceChildren(edit,run,tail,trash);
  const receive=document.querySelector('.serial-receive'),heading=receive.firstElementChild,tools=receive.querySelector('.serial-receive-toolbar');heading.classList.add('receive-title-tools');heading.append(tools);
  const gray=document.getElementById('gray').closest('fieldset'),bottom=document.querySelector('#patterns .pattern-bottom'),back=document.getElementById('back'),apply=document.getElementById('apply-back');
@@ -22,10 +22,36 @@
  for(const info of chartOptions.querySelectorAll('.chart-foot,.chart-note'))info.hidden=true;
  // Rectangle selection uses stable row/column coordinates; it never removes points.
  for(const id of ['measurement-table','measurement-all-table']){
-  const table=document.getElementById(id),bar=table.closest('.chart-measure-sheet').querySelector('.measurement-toolbar');let selection=null,dragging=false,moved=false;
+  const table=document.getElementById(id),bar=table.closest('.chart-measure-sheet').querySelector('.measurement-toolbar');let selection=null,dragging=false,moved=false,picked=null;
+  const remove=id==='measurement-all-table'?document.createElement('button'):null;
+  if(remove){
+   remove.type='button';remove.textContent='删除选中测点';remove.disabled=true;bar.append(remove);
+   remove.onclick=async()=>{
+    if(!canRemove())return;
+    const {runId,pointId}=picked;
+    if(!await ElecConfirm('删除选中的测点（原序号 '+pointId+'）？可在「整理数据」中撤销。',{
+     title:'删除选中测点',submit:'删除',danger:true
+    }))return;
+    if(!canRemove())return;
+    if(ElecMeasurementEdits.deletePoints(runId,[pointId])){
+     picked=null;selection=null;part.disabled=true;
+     table.querySelectorAll('.copy-selected').forEach(cell=>cell.classList.remove('copy-selected'));
+     updateRemove();
+    }
+   };
+   addEventListener('native-state',updateRemove);
+  }
   const all=document.createElement('button'),part=document.createElement('button');all.type=part.type='button';all.textContent='复制全部';part.textContent='复制选中';part.disabled=true;bar.append(all,part);
   const position=cell=>({r:cell.parentElement.sectionRowIndex,c:cell.cellIndex});
-  function paint(){if(!selection)return;const {a,b}=selection;for(const row of table.tBodies[0].rows)for(const cell of row.cells){const p=position(cell);cell.classList.toggle('copy-selected',p.r>=Math.min(a.r,b.r)&&p.r<=Math.max(a.r,b.r)&&p.c>=Math.min(a.c,b.c)&&p.c<=Math.max(a.c,b.c));}part.disabled=false;}
+  function canRemove(){
+   if(!picked||!selection||!state?.authorized||state.busy&&!(state.runningRecipe&&state.paused&&state.pauseRequested))return false;
+   const {a,b}=selection;
+   const cell=table.tBodies[0].rows[a.r]?.cells[a.c];
+   return a.r===b.r&&a.c===b.c&&cell?.dataset.runId===String(picked.runId)&&
+    cell.dataset.pointId===String(picked.pointId)&&ElecMeasurementEdits.canDeletePoints(picked.runId,1);
+  }
+  function updateRemove(){if(remove)remove.disabled=!canRemove();}
+  function paint(){updateRemove();if(!selection)return;const {a,b}=selection;for(const row of table.tBodies[0].rows)for(const cell of row.cells){const p=position(cell);cell.classList.toggle('copy-selected',p.r>=Math.min(a.r,b.r)&&p.r<=Math.max(a.r,b.r)&&p.c>=Math.min(a.c,b.c)&&p.c<=Math.max(a.c,b.c));}part.disabled=false;}
   const scroller=table.closest('.measurement-scroll');let pointer=null,frame=0,lastFrame=0;
   function endpoint(cell){if(!cell||!table.contains(cell))return;const next=position(cell);if(selection.b.r!==next.r||selection.b.c!==next.c){selection.b=next;moved=true;paint();}}
   function bounds(){const box=scroller.getBoundingClientRect(),header=table.tHead.getBoundingClientRect();const left=box.left+scroller.clientLeft,top=box.top+scroller.clientTop;return {left:Math.max(0,left+1),right:Math.min(innerWidth,left+scroller.clientWidth-2),top:Math.max(0,top+Math.min(header.height,scroller.clientHeight-2)+1),bottom:Math.min(innerHeight,top+scroller.clientHeight-2)};}
@@ -36,7 +62,9 @@
    if(top!==scroller.scrollTop||left!==scroller.scrollLeft){moved=true;hit();}frame=requestAnimationFrame(scrollDrag);
   }
   function finish(){dragging=false;pointer=null;delete table.dataset.copySelecting;if(frame)cancelAnimationFrame(frame);frame=0;}
-  table.addEventListener('pointerdown',e=>{const cell=e.target.closest('tbody td');if(!cell||e.button!==0)return;finish();const p=position(cell);selection={a:e.shiftKey&&selection?selection.a:p,b:p};dragging=true;moved=!!e.shiftKey;pointer={x:e.clientX,y:e.clientY};table.dataset.copySelecting='true';lastFrame=performance.now();frame=requestAnimationFrame(scrollDrag);paint();table.focus({preventScroll:true});e.preventDefault();});
+  table.addEventListener('pointerdown',e=>{const cell=e.target.closest('tbody td');if(!cell||e.button!==0)return;finish();const p=position(cell);selection={a:e.shiftKey&&selection?selection.a:p,b:p};
+   picked=remove&&!e.shiftKey&&cell.dataset.pointId?{runId:Number(cell.dataset.runId),pointId:Number(cell.dataset.pointId)}:null;
+   dragging=true;moved=!!e.shiftKey;pointer={x:e.clientX,y:e.clientY};table.dataset.copySelecting='true';lastFrame=performance.now();frame=requestAnimationFrame(scrollDrag);paint();table.focus({preventScroll:true});e.preventDefault();});
   table.addEventListener('pointerover',e=>{if(dragging)endpoint(e.target.closest('tbody td'));});
   document.addEventListener('pointermove',e=>{if(!dragging)return;pointer={x:e.clientX,y:e.clientY};hit();});
   document.addEventListener('pointerup',finish);document.addEventListener('pointercancel',finish);addEventListener('blur',finish);

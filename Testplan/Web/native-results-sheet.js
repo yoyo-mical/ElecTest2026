@@ -63,7 +63,14 @@
     const count=groups.reduce((n,g)=>Math.max(n,g.points.length),0);
     for(let i=0;i<count;i++){
       const row=element('tr');row.append(element('td',i+1));
-      groups.forEach((group,j)=>row.append(...pointCells(group,group.points[i],columns[j]).map(cell=>element('td',cell))));
+      groups.forEach((group,j)=>{
+        const point=group.points[i];
+        for(const value of pointCells(group,point,columns[j])){
+          const cell=element('td',value);
+          if(point){cell.dataset.runId=group.runId;cell.dataset.pointId=point.index;}
+          row.append(cell);
+        }
+      });
       table.tBodies[0].append(row);
     }
     scroll.scrollTop=top;scroll.scrollLeft=left;

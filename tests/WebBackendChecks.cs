@@ -77,15 +77,16 @@ class WebBackendChecks {
                 var flicker=new LuminanceSdkFixture();
                 foreach(var value in new[]{-25.0,-40.0,-30.0})flicker.FlickerReadings.Enqueue(value);
                 foreach(var field in sdk)field.SetValue(null,flicker);
-                scan.args.fields["meter.mode"]="JEITA";
+                scan.args.fields["meter.mode"]="FMA";
                 const string payload="{\"labels\":[\"VCOM/VCOM\"],\"template\":[\"102 2@0@\"],\"values\":[\"10\",\"11\",\"12\"],\"gray\":\"-\",\"applyBest\":true}";
                 var encoded=Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(payload));
                 scan.args.recipeRuns[0].text="ScopedScan 0 Lv "+encoded;
                 Denied(()=>backend.Execute(scan),"best Vcom write requires a Flicker scan");
                 scan.args.recipeRuns[0].text="ScopedScan 0 Flicker "+encoded;
                 backend.Execute(scan);
-                Check(backend.Snapshot().groups.Last().points.Count==3&&flicker.FlickerReadings.Count==0,
-                    "best Vcom write reuses the winning frame without an extra measurement");
+                var vcom=backend.Snapshot().groups.Last();
+                Check(vcom.metric=="JEITA"&&vcom.unit=="dB"&&vcom.points.Select(p=>p.y).SequenceEqual(new[]{-25.0,-40.0,-30.0})&&flicker.FlickerReadings.Count==0,
+                    "Vcom scan reports JEITA dB in FMA mode and reuses the winning frame");
                 foreach(var value in new[]{-31.0,-42.0,-35.0})flicker.FlickerReadings.Enqueue(value);
                 const string combination="{\"labels\":[\"VCOM/VCOM\",\"CKH/CKH\"],\"template\":[\"102 2@0@\",\"103 2@1@\"],\"values\":[\"102040\",\"112260\",\"122480\"],\"gray\":\"01\",\"applyBest\":true}";
                 scan.args.recipeRuns[0].text="ScopedScan 0 Flicker "+
@@ -93,6 +94,25 @@ class WebBackendChecks {
                 backend.Execute(scan);
                 Check(backend.Snapshot().groups.Last().points.Count==3&&flicker.FlickerReadings.Count==0,
                     "best Vcom and CKH combination restores the winning Code and gray pattern without an extra measurement");
+                var restoreDefaults=combination.Replace("\"applyBest\":true","\"applyBest\":false");
+                scan.args.recipeRuns[0].text="ScopedScan 0 Flicker "+
+                    Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(restoreDefaults));
+                scan.args.recipeRuns[0].text+="\nFlicker";
+                foreach(var value in new[]{-31.0,-42.0,-35.0})flicker.FlickerReadings.Enqueue(value);
+                backend.Execute(scan);
+                Check(flicker.FlickerReadings.Count==0&&backend.Snapshot().groups.Last().testKey=="Flicker",
+                    "missing default completes the scan and subsequent recipe steps without a runtime prompt");
+                scan.args.recipeRuns[0].text="ScopedScan 0 Flicker "+
+                    Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(restoreDefaults));
+                scan.args.panelVcomDefaults=new Dictionary<string,string>{{"VCOM/VCOM","3a"}};
+                backend.Execute(scan);
+                Check(backend.Snapshot().groups.Last().points.Count==3,
+                    "Panel default write does not add a measurement to the scan");
+                scan.args.recipeRuns[0].text="Flicker";
+                backend.Execute(scan);
+                var reading=backend.Snapshot().groups.Last();
+                Check(reading.metric=="FMA"&&reading.unit=="%"&&reading.points.Single().y==.12,
+                    "standalone Flicker records the measured FMA percentage");
             }finally{
                 control.WebScanMeterConnected=meterConnected;
                 foreach(var field in sdk)field.SetValue(null,oldSdk[field]);

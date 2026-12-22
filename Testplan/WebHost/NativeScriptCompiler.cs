@@ -5,6 +5,10 @@ using System.Text.RegularExpressions;
 namespace Testplan {
     public partial class ARMCode {
         internal static Func<string> WebResultsCsv;
+        internal void WebEnsureCompleteCode(){
+            if(richTextBox1.Lines.Any(line=>line.Trim()=="// 待填写 Code"||Regex.IsMatch(line.Trim(),@"^\{\{[a-zA-Z][\w]*\}\}$")))
+                throw new InvalidOperationException("请先在项目的 Code 库补齐待填写的指令。");
+        }
         internal void WebPrepareModuleIndex(){
             codeMarkDic.Clear();string open=null;var seen=new HashSet<string>();
             for(int i=0;i<richTextBox1.Lines.Length;i++){var m=Regex.Match(richTextBox1.Lines[i].Trim(),@"^//(END)?(VGH|VGL|VCOM|CKV|CKH|EQ)$",RegexOptions.IgnoreCase);if(!m.Success)continue;var name=m.Groups[2].Value.ToUpperInvariant();var marker="//"+(m.Groups[1].Success?"END":"")+name;if(!m.Groups[1].Success){if(open!=null||!seen.Add(name))throw new InvalidOperationException("模块重复或嵌套："+name);open=name;}else{if(open!=name)throw new InvalidOperationException("模块结束标记不匹配："+name);open=null;}codeMarkDic.Add(marker,i);}if(open!=null)throw new InvalidOperationException(open+" 缺少结束标记。");

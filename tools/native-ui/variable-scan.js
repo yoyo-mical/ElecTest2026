@@ -182,7 +182,7 @@ window.openVariableScan=function(api){
  }
  function number(a,s){const v=String(s).trim();if(!(a.gray?/^-?\d+$/:/^-?(?:0x)?[\da-f]+$/i).test(v))throw Error(a.name+'：请填写'+(a.gray?'十进制':'HEX')+'数值');const n=parseInt(v,a.gray?10:16);if(!Number.isSafeInteger(n)||n<0||n>255)throw Error(a.name+'：数值超出配置范围');return n;}
  function clear(){$('#vs-points').replaceChildren();$('#vs-copy-points').disabled=true;$('#vs-status').textContent='配置已变化，请生成测点表。';}
- function attempt(fn){try{fn();}catch(e){$('#vs-status').textContent=e.message;}}
+ async function attempt(fn){try{await fn();}catch(e){$('#vs-status').textContent=e.message;}}
  function tree(){
   const box=$('#vs-tree');box.replaceChildren();const search=$('#vs-search').value.trim().toLowerCase();
   blocks.forEach(b=>{if(search&&!b.name.toLowerCase().includes(search)&&!b.axes.some(a=>a.name.toLowerCase().includes(search)))return;
@@ -419,12 +419,12 @@ window.openVariableScan=function(api){
   $('#vs-status').textContent='已复制 '+table.tBodies[0].rows.length+' 个测点（含表头）。';
  };
  $('#vs-generate').onclick=()=>attempt(build);
- $('#vs-save').onclick=()=>attempt(()=>{const data=build(),time=Math.round(Number(timeInput.value)*timeFactor);if(timeInput.value===''||!timeInput.checkValidity())throw Error('请填写有效的 '+timeLabel+'，最小精度为 1 ms。');
+ $('#vs-save').onclick=()=>attempt(async()=>{const data=build(),time=Math.round(Number(timeInput.value)*timeFactor);if(timeInput.value===''||!timeInput.checkValidity())throw Error('请填写有效的 '+timeLabel+'，最小精度为 1 ms。');
   if(sendOnly&&!chosenModule)throw Error('请先载入并选择一个模块。');
   const options={...data,time,metric:sendOnly?'-':$('#vs-metric').value,pattern:$('#vs-pattern').value,
    applyBest:!applyBest.parentElement.hidden&&applyBest.checked,
    settings:{kind,script:source,definitions:api.definitions,axes,implicit,chosenModule,mode:segmented?'分段扫描':'同步步进',...(segmented?{segments:segments.map(segment=>({...segment,axes:segmentRows(segment)}))}:{}),pattern:$('#vs-pattern').value}};
-  api.save(ElecCode.scanStep(options,parsed,implicit,sendOnly?[chosenModule]:[]));d.close();
+  if(await api.save(ElecCode.scanStep(options,parsed,implicit,sendOnly?[chosenModule]:[]))!==false)d.close();
  });
  const maximize=()=>{const full=d.classList.toggle('vs-maximized');$('#vs-maximize').textContent=full?'❐':'□';$('#vs-maximize').setAttribute('aria-label',full?'还原':'最大化');$('#vs-maximize').title=full?'还原':'最大化';};$('#vs-maximize').onclick=maximize;d.querySelector('header').ondblclick=e=>{if(!e.target.closest('button'))maximize();};
  d.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>d.close());d.onclose=()=>d.remove();

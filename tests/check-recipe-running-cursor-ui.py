@@ -16,13 +16,19 @@ with scope['sync_playwright']() as playwright:
     page.wait_for_function('testRequests.some(r => r.operation === "project.load")')
     page.locator('#recipe [data-expand]').click()
     page.locator('#table-mode').click()
-    page.evaluate("""() => testPush({recipe:Array.from({length:60}, (_,i)=>'DelayMs '+(500+i)).join('\\n')})""")
+    page.evaluate("""() => testPush({recipe:Array.from({length:150}, (_,i)=>'DelayMs '+(500+i)).join('\\n')})""")
     page.locator('#recipe-rows tr').first.click()
 
     page.evaluate('testPush({busy:true,runningRecipe:true,currentLine:48})')
     cursor = page.locator('#recipe-rows tr[aria-current=step]')
     assert cursor.locator('td').first.inner_text() == '49'
     assert cursor.locator('td').last.inner_text() == '执行中'
+    assert page.locator('#recipe-rows tr').nth(149).locator('td').first.evaluate("""cell => {
+      const range=document.createRange();
+      range.selectNodeContents(cell);
+      return cell.textContent==='150' && range.getClientRects().length===1 &&
+        range.getBoundingClientRect().right<=cell.getBoundingClientRect().right;
+    }""")
     assert page.locator('#recipe-rows tr.selected td').first.inner_text() == '1'
     page.wait_for_function("""() => {
       const wrap=document.querySelector('#recipe-table');

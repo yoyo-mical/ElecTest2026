@@ -1,6 +1,8 @@
 'use strict';
 window.ElecCode = (() => {
  const legacy = /^(CKH|CKV|VGH|VGL|VCOM|EQ)$/i;
+ const draftMarker='// 待填写 Code';
+ const isDraftCode=source=>source.split(/\r?\n/).some(line=>line.trim()===draftMarker);
  const placeholder = /^(?:([0-9a-f])?\{\{([a-z][\w]*)\}\}|([a-z][\w]*))$/i;
  const hex = n => n.toString(16).toUpperCase().padStart(2,'0');
  function encode(value) {
@@ -132,6 +134,34 @@ window.ElecCode = (() => {
   if(!m)return null;
   try {return {...decode(m[3]),time:Number(m[1]),metric:m[2]};} catch {return null;}
  }
+ function draftStep(line){
+  const scan=readStep(line);
+  if(!Array.isArray(scan?.modules)||!scan.modules.every(name=>typeof name==='string'&&name)||
+   !Array.isArray(scan.labels)||!scan.labels.every(label=>typeof label==='string'&&label.includes('/'))||
+   !Array.isArray(scan.values)||!scan.values.length||!['-','00','01','07'].includes(scan.gray)||
+   !scan.values.every(row=>typeof row==='string'&&/^[0-9A-F]*$/.test(row)&&row.length===2*(scan.labels.length+(scan.gray==='-'?0:1))))return null;
+  const {time,metric,settings,...payload}=scan;
+  const {script,definitions,...editable}=settings||{};
+  return 'ScopedScan '+time+' '+metric+' '+encode({...payload,template:[],settings:editable,needsCode:true});
+ }
+ function bindDraftStep(line,script,definitions){
+  const scan=readStep(line);
+  if(!scan?.needsCode||isDraftCode(script)||!Array.isArray(scan.modules)||!Array.isArray(scan.labels))return line;
+  const selected=new Set(scan.modules.map(name=>name.toUpperCase()));
+  const blocks=parse(script,definitions).blocks.filter(block=>selected.has(block.name.toUpperCase()));
+  if(blocks.length!==selected.size||blocks.some(block=>!block.lines.length))return line;
+  const labels=scan.labels.map(label=>label.toUpperCase());
+  const parameters=blocks.flatMap(block=>[...block.parameters.keys()].map(key=>block.name.toUpperCase()+'/'+key));
+  if(parameters.length!==labels.length||parameters.some(key=>!labels.includes(key)))return line;
+  const template=blocks.flatMap(block=>block.lines.map(instruction=>renderLine(instruction,
+   key=>'@'+labels.indexOf(block.name.toUpperCase()+'/'+key)+'@')));
+  if(template.some(line=>{
+   const example=line.replace(/@[0-9]+@/g,'00');
+   return !/^[0-9A-F]+(?: [0-9A-F]+)*$/i.test(example)||(example.length+1)%4!==0;
+  })||template.reduce((size,line)=>size+line.replace(/@[0-9]+@/g,'00').length+1,0)>2048)return line;
+  const {time,metric,needsCode,...payload}=scan;
+  return 'ScopedScan '+time+' '+metric+' '+encode({...payload,template,settings:{...scan.settings,script,definitions}});
+ }
  function readLegacyScan(line){
   const match=/^MultiScan (\d+) (Lv|Flicker) (00|01|07|-) ([A-Z,]+) ([\dA-F;]+)(?: ([A-Za-z0-9+/=]+))?$/.exec(line||'');
   if(!match)return null;
@@ -142,6 +172,26 @@ window.ElecCode = (() => {
    axes:names.map(axis=>axis==='GRAY'?(match[3]==='00'?'纯色灰阶':'背景灰阶'):axis),
    mode:['同步步进','指定组合','自动遍历'][saved.mode]||'指定组合',
    rows:match[5].split(';').map(row=>(row.match(/../g)||[]).map(v=>parseInt(v,16)))};
+ }
+ function singleScanCodeRange(scan){
+  if(!scan||scan.metric==='-')return '';
+  if(Array.isArray(scan.rows)){
+   if(scan.axes?.length!==1||!legacy.test(scan.axes[0]))return '';
+   const first=scan.rows[0]?.[0],last=scan.rows.at(-1)?.[0];
+   return [first,last].every(Number.isInteger)?hex(first)+' → '+hex(last):'';
+  }
+  if(scan.gray!=='-'||!Array.isArray(scan.labels)||!Array.isArray(scan.values))return '';
+  let column=0;
+  if(Array.isArray(scan.settings?.axes)){
+   const axes=scan.settings.axes.filter(axis=>axis?.selected&&!axis.gray);
+   if(axes.length!==1)return '';
+   const label=(axes[0].block+'/'+axes[0].name).toUpperCase();
+   column=scan.labels.findIndex(name=>String(name).toUpperCase()===label);
+   if(column<0)return '';
+  }else if(scan.labels.length!==1)return '';
+  const codeAt=row=>typeof row==='string'?row.slice(column*2,column*2+2).toUpperCase():'';
+  const first=codeAt(scan.values[0]),last=codeAt(scan.values.at(-1));
+  return [first,last].every(code=>/^[0-9A-F]{2}$/.test(code))?first+' → '+last:'';
  }
  function pointData(line){
   const scoped=readStep(line.trim());
@@ -179,5 +229,18 @@ window.ElecCode = (() => {
  function isScoped(parsed) {
   return parsed.blocks.some(b=>!legacy.test(b.name)||[...b.parameters.values()].some(p=>!legacy.test(p.name)||p.options.length)||b.lines.some(l=>l.tokens.some(t=>t.includes('{{'))));
  }
- return {parse,sourceHighlight,projectSource,definitions,validate,renderLine,scanStep,readStep,readLegacyScan,pointData,isScoped,legacy,hex};
+ function codeSkeleton(source){
+  return [draftMarker,...parse(source).blocks.flatMap(block=>[
+   '//'+block.name,...[...block.parameters.values()].map(parameter=>'{{'+parameter.name+'}}'),'//END'+block.name
+  ])].join('\n');
+ }
+ function completeDraftCode(source){
+  if(!isDraftCode(source))return source;
+  const {blocks,outside}=parse(source);
+  const hasCommands=(lines)=>lines.every(line=>!/^\{\{\w+\}\}$/.test(line.tokens?.join(' ')??line.raw));
+  if(!blocks.length&&!outside.length||!hasCommands(outside)||blocks.some(block=>!block.lines.length||!hasCommands(block.lines)))return source;
+  return source.split('\n').filter(line=>line.trim()!==draftMarker).join('\n');
+ }
+ return {parse,sourceHighlight,projectSource,definitions,validate,renderLine,scanStep,readStep,readLegacyScan,singleScanCodeRange,pointData,isScoped,legacy,hex,
+  codeSkeleton,isDraftCode,completeDraftCode,draftStep,bindDraftStep};
 })();

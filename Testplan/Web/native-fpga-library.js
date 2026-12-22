@@ -70,7 +70,7 @@ const labels={
  '5E':['背景灰阶',null],'5F':['背景灰阶',null],'60':['背景灰阶',null],
  'A2':['背景灰阶',null,null],'7F':['红段亮度','绿段亮度','蓝段亮度'],
  '90':['第一灰阶','第二灰阶'],'1E':['中间区域灰阶'],'1F':[null],
- '80':['红 R','绿 G','蓝 B'],'85':['红 R','绿 G','蓝 B'],
+ '80':['中心窗 R','中心窗 G','中心窗 B'],'85':['红 R','绿 G','蓝 B'],
  '26':['起始灰阶','阶数',null],'28':['起始灰阶','阶数',null],
  '3A':['红 R','绿 G','蓝 B'],'3C':['红 R','绿 G','蓝 B'],'39':['红 R','绿 G','蓝 B'],'3B':['红 R','绿 G','蓝 B'],
  '8F':['中心点 R','中心点 G','中心点 B'],'91':['线条灰阶','背景灰阶',null],
@@ -82,8 +82,31 @@ for(const code of ['15','16','17','18','19','1A','1B','1C','4B','4C','9C','9F','
 for(const code of ['64','65','66','67'])labels[code]=['外围图案灰阶','中心窗灰阶'];
 const hex=n=>n.toString(16).toUpperCase().padStart(2,'0');
 const normalizeFrame=frame=>frame.replace(/\s+/g,' ').toUpperCase();
+const crosstalkWindows={
+ '01':[[33.33,33.33,33.33,33.33]],'07':[[33.33,33.33,33.33,33.33]],
+ '02':[[0,33.33,75,33.33],[75,33.33,0,33.33]],
+ '08':[[0,33.33,75,33.33],[75,33.33,0,33.33]],
+ '04':[[33.33,66.67,33.33,0],[33.33,0,33.33,66.67]],
+ '0A':[[33.33,66.67,33.33,0],[33.33,0,33.33,66.67]],
+ '5E':[[25,25,25,25]],'80':[[33.33,33.33,33.33,33.33]],
+ '1E':[[33.33,41.67,33.33,41.67]]
+};
 function supportsAdjustment(row){
- return ['00','01','07','20'].includes(row.code)||flickerRows.includes(row);
+ return row.code==='00'||row.code==='20'||Object.hasOwn(crosstalkWindows,row.code)||flickerRows.includes(row);
+}
+function drawCrosstalk(surface,code){
+ for(const inset of crosstalkWindows[code]){
+  const window=document.createElement('span');window.className='fpga-window-center';
+  window.style.inset=inset.map(percent=>percent+'%').join(' ');
+  surface.append(window);
+ }
+ if(code==='1E')surface.classList.add('fpga-crosstalk-x');
+}
+function colorCrosstalk(surface,code,bytes){
+ const gray=value=>'rgb('+[value,value,value].join(',')+')';
+ surface.style.setProperty('--gray',gray(code==='80'?127:bytes[0]));
+ surface.style.setProperty('--window',code==='80'?'rgb('+bytes.join(',')+')':
+  gray(code==='5E'?bytes[1]:['07','08','0A'].includes(code)?255:0));
 }
 let selectedId=null;
 addEventListener('native-state',markSelected);
@@ -93,11 +116,14 @@ function show(entry){
  details.replaceChildren();
  const title=document.createElement('strong');title.textContent=entry.source?entry.label:({'01':'三分之一黑框','07':'三分之一白框'})[row.code]||row.name;details.append(title);summary.textContent='参数调整 · '+title.textContent;
  const preview=document.createElement('figure');preview.className='fpga-annotated';details.append(preview);
- if(['01','07'].includes(row.code)){
-  const drawing=document.createElement('div');drawing.className='fpga-window';drawing.style.setProperty('--window',row.code==='01'?'#000':'#fff');
-  drawing.innerHTML='<span class="fpga-window-center"></span><span class="fpga-bg-label">↙ 背景灰阶</span><span class="fpga-fixed-label">中心窗 · 固定</span>';preview.append(drawing);
+ if(Object.hasOwn(crosstalkWindows,row.code)){
+  const drawing=document.createElement('div');drawing.className='fpga-window';
+  drawCrosstalk(drawing,row.code);
+  if(['01','07','5E'].includes(row.code))
+   drawing.insertAdjacentHTML('beforeend','<span class="fpga-bg-label">↙ 背景灰阶</span><span class="fpga-fixed-label">中心窗 · 固定</span>');
+  preview.append(drawing);
  }else if(row.code==='00'){const swatch=document.createElement('div');swatch.className='fpga-solid';preview.append(swatch);}else if(row.image){const img=new Image();img.src=row.image;img.alt=row.name;preview.append(img);}else if(row.swatch){const swatch=document.createElement('div');swatch.className='fpga-solid';swatch.style.background=row.swatch;preview.append(swatch);}
- const note=document.createElement('small');note.textContent=row.note||'';note.hidden=!row.note;details.append(note);
+ const note=document.createElement('small');note.textContent=row.code==='80'?'背景色由设备固件设置，可调整中心窗 RGB。':row.note||'';note.hidden=!note.textContent;details.append(note);
  const frame=normalizeFrame(row.frame);
  const tokens=frame.split(' ');
  const valid=/^AA 02(?: [A-F0-9]{2})+ 0F 00 12 48$/.test(frame)&&tokens[3]===row.code&&(tokens.length-8)%2===0;
@@ -145,7 +171,7 @@ function show(entry){
   const bytes=adjustedBytes(useGray);
   if(saveButton)saveButton.disabled=!bytes;
   if(!bytes){out.textContent='参数超出范围';return;}
-  preview.style.setProperty("--gray", "rgb("+bytes[0]+","+bytes[0]+","+bytes[0]+")");
+  if(Object.hasOwn(crosstalkWindows,row.code))colorCrosstalk(preview,row.code,bytes);
   if(solid)preview.style.setProperty("--solid","rgb("+bytes.join(",")+")");
   out.textContent=valid?makeFrame(bytes):row.frame||'资料未提供可用示例帧';
  }
@@ -275,13 +301,13 @@ function loadPreset(preset){
  card.classList.remove('active');
  card.setAttribute('aria-label',preset.name);
  card.lastElementChild.textContent=preset.name;
- if(['00','01','07'].includes(source.row.code)){
+ if(source.row.code==='00'||Object.hasOwn(crosstalkWindows,source.row.code)){
   const swatch=document.createElement('span');swatch.className='swatch';
-  const rgb=source.row.code==='00'?[tokens[5],tokens[7],tokens[9]]:Array(3).fill(tokens[5]);
-  swatch.style.backgroundColor='#'+rgb.join('');
-  if(source.row.code!=='00'){
+  if(source.row.code==='00')swatch.style.backgroundColor='#'+[tokens[5],tokens[7],tokens[9]].join('');
+  else {
    swatch.classList.add('fpga-custom-window');
-   swatch.style.setProperty('--window',source.row.code==='01'?'#000':'#fff');
+   drawCrosstalk(swatch,source.row.code);
+   colorCrosstalk(swatch,source.row.code,tokens.slice(4,-4).filter((_,index)=>index%2).map(value=>parseInt(value,16)));
   }
   card.replaceChildren(swatch,card.lastElementChild);
  }
@@ -378,8 +404,9 @@ function openSavePattern(source,frame,label){
 }
 function openOrganizer(){
  const draft=structuredClone(groups);
+ const draftPresets=new Map(presets.map(preset=>[preset.id,{...preset}]));
  let current=draft.find(group=>group.name===select.value)||draft[0];
- let picked=current.ids[0]??null,dragged=null;
+ let picked=current.ids.includes(selectedId)?selectedId:current.ids[0]??null,dragged=null;
  const dialog=document.createElement('dialog');
  dialog.className='fpga-organizer';
  dialog.setAttribute('aria-label','整理图案');
@@ -389,7 +416,8 @@ function openOrganizer(){
   +'<button data-delete type="button">删除空分类</button></div>'
   +'<ol aria-label="图案顺序"></ol>'
   +'<div class="fpga-organizer-tools"><button data-up type="button">上移</button><button data-down type="button">下移</button>'
-  +'<label>移动到 <select aria-label="目标分类"></select></label><button data-move type="button">移动</button></div>'
+  +'<label>移动到 <select aria-label="目标分类"></select></label><button data-move type="button">移动</button>'
+  +'<button data-rename-pattern type="button">重命名图案</button><button data-delete-pattern type="button">删除图案</button></div>'
   +'<footer><output role="status"></output><button data-cancel type="button">取消</button><button data-save class="primary" type="button">保存</button></footer>';
  const find=selector=>dialog.querySelector(selector);
  const category=find('[aria-label="整理分类"]'),target=find('[aria-label="目标分类"]'),list=find('ol');
@@ -401,9 +429,10 @@ function openOrganizer(){
   target.replaceChildren(...draft.filter(group=>group!==current).map(group=>new Option(group.name)));
   if([...target.options].some(option=>option.value===destination))target.value=destination;
   list.replaceChildren(...current.ids.map(id=>{
-   const entry=cards.get(id),item=document.createElement('li'),button=document.createElement('button');
-   item.draggable=true;button.type='button';button.textContent=entry.label;
-   button.title=entry.label;
+   const name=draftPresets.get(id)?.name??cards.get(id).label;
+   const item=document.createElement('li'),button=document.createElement('button');
+   item.draggable=true;button.type='button';button.textContent=name;
+   button.title=name;
    button.setAttribute('aria-pressed',String(id===picked));
    button.onclick=()=>{picked=id;refresh();list.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});};
    item.ondragstart=event=>{
@@ -429,6 +458,7 @@ function openOrganizer(){
   find('[data-down]').disabled=index<0||index>=current.ids.length-1;
   find('[data-move]').disabled=index<0||!target.options.length;
   find('[data-delete]').disabled=!!current.ids.length||draft.length===1;
+  find('[data-rename-pattern]').disabled=find('[data-delete-pattern]').disabled=!draftPresets.has(picked);
  }
  function switchCategory(group,selected=group.ids[0]??null){
   current=group;picked=selected;list.scrollTop=0;feedback('');refresh();
@@ -454,6 +484,25 @@ function openOrganizer(){
  category.onchange=()=>switchCategory(draft.find(group=>group.name===category.value));
  find('[data-add]').onclick=()=>editName(true);
  find('[data-rename]').onclick=()=>editName(false);
+ find('[data-rename-pattern]').onclick=async()=>{
+  const preset=draftPresets.get(picked);
+  if(!preset)return;
+  const entered=await ElecPrompt('重命名图案',preset.name);
+  if(entered===null)return;
+  const name=entered.trim();
+  if(!name||name.length>48){feedback('图案名称不能为空，最多 48 个字符。');return;}
+  preset.name=name;feedback('');refresh();
+ };
+ find('[data-delete-pattern]').onclick=async()=>{
+  const id=picked,preset=draftPresets.get(id);
+  if(!preset||!await ElecConfirm('保存整理结果后将删除「'+preset.name+'」。',{
+   title:'删除图案',submit:'删除',danger:true
+  }))return;
+  const index=current.ids.indexOf(id);
+  current.ids.splice(index,1);draftPresets.delete(id);
+  picked=current.ids[index]??current.ids.at(-1)??null;
+  feedback('');refresh();
+ };
  find('[data-delete]').onclick=()=>{
   if(current.ids.length||draft.length<2)return;
   draft.splice(draft.indexOf(current),1);switchCategory(draft[0]);
@@ -468,8 +517,17 @@ function openOrganizer(){
   switchCategory(destination,picked);
  };
  find('[data-save]').onclick=()=>{
-  try{writeCatalog(draft);}
-  catch{feedback('无法保存图案分类，请检查本地存储权限。');return;}
+  const nextPresets=draft.flatMap(group=>group.ids.filter(id=>draftPresets.has(id))
+   .map(id=>({...draftPresets.get(id),category:group.name})));
+  try{writeCatalog(draft,nextPresets);}
+  catch{feedback('无法保存图案整理结果，请检查本地存储权限。');return;}
+  for(const preset of presets)if(!draftPresets.has(preset.id))cards.delete(preset.id);
+  for(const {id,name,category} of nextPresets){
+   const entry=cards.get(id);
+   entry.label=name;entry.category=category;
+   entry.card.setAttribute('aria-label',name);entry.card.lastElementChild.textContent=name;
+  }
+  presets=nextPresets;
   groups=draft;renderTabs(current.name);render();dialog.close();
  };
  dialog.querySelectorAll('[data-cancel]').forEach(button=>button.onclick=()=>dialog.close());

@@ -7,6 +7,15 @@ using System.Windows.Forms.DataVisualization.Charting;
 namespace Testplan {
     public partial class DataChart {
         internal static string CurrentTest="";
+        internal static string MetricFor(string test){
+            if(test=="VCOM"||test=="MultiScan VCOM")return "JEITA";
+            if(test=="Flicker")return "FMA";
+            if(test=="MultiScan Flicker")return CA410.FMAcheck=="true"?"FMA":"JEITA";
+            return "Lv";
+        }
+        internal static string UnitFor(string metric){
+            return metric=="JEITA"?"dB":metric=="FMA"?"%":"cd/m²";
+        }
         internal static int ExpectedCount;
         private Label pointReading;
         private ContextMenuStrip chartOptions;

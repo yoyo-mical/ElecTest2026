@@ -124,8 +124,12 @@
 .fpga-organizer output {flex:1;color:var(--theme-muted)}
 #patterns .fpga-library-heading button[hidden] {display:none!important}
 #patterns:not(.expanded) .fpga-save-pattern {display:none}
-.fpga-custom-window {position:relative}
-.fpga-custom-window::after {content:"";position:absolute;inset:33.33%;background:var(--window)}
+.fpga-custom-window {position:relative;background:var(--gray)}
+.fpga-crosstalk-x::before,.fpga-crosstalk-x::after {
+ content:"";position:absolute;inset:0 auto 0 0;width:25%;
+ background:linear-gradient(#000 25%,#fff 25% 50%,#000 50% 75%,#fff 75%);
+}
+.fpga-crosstalk-x::after {inset:0 0 0 auto;transform:scaleY(-1)}
 .fpga-save-dialog {width:min(420px,90vw)}
 .fpga-save-dialog form {display:grid;gap:14px}
 .fpga-save-dialog label {display:grid;grid-template-columns:5em minmax(0,1fr)}

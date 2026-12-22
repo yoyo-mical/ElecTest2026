@@ -13,6 +13,7 @@ namespace Testplan {
     }
     [DataContract] internal sealed class WebArguments {
         [DataMember] public Dictionary<string,string> fields;
+        [DataMember] public Dictionary<string,string> panelVcomDefaults;
         [DataMember] public string path;
         [DataMember] public string text;
         [DataMember] public bool savePath;

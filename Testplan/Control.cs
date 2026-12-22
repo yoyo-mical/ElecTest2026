@@ -535,13 +535,19 @@ namespace Testplan
                         bool applyBest = arrstr.Length > 5 && string.Equals(arrstr[5], "true", StringComparison.OrdinalIgnoreCase);
                         if (codestep <= 0)
                             throw new InvalidOperationException("Vcom 扫描步长必须大于 0。");
+                        bool restorePanelDefault = WebExecuting && !applyBest;
+                        string defaultVcom = restorePanelDefault
+                            ? ScopedScanCompiler.ReadVcomDefault(WebPanelVcomDefaults, "VCOM/VCOM")
+                            : null;
 
                         uinttime = (uint)steptime;
                         TimeDelay(uinttime);
                         //System.Threading.Thread.Sleep(steptime);
 
                         ARMCode.fs.strEdit(interstr);
-                         text = ARMCode.textstrControl;                  
+                         text = ARMCode.textstrControl;
+                        byte[] restoreVcom = defaultVcom == null ? null :
+                            SerialPayload.Parse("AA01" + text.Replace("VCOM", "02" + defaultVcom) + "0F001248", "HEX", "none");
                          itemNum = 1;
                         minFlicker = double.PositiveInfinity;
                         minFlickercode = null;
@@ -564,7 +570,7 @@ namespace Testplan
                                 return;
 
                             CA410.Measurement();
-                            double flicker = CA410.FMAcheck == "true" ? CA410.FMA : CA410.JEITA;
+                            double flicker = CA410.JEITA;
                             datacontrol = Convert.ToString(flicker);
                             ARMCode.fs.intintstrstrEdit(runStat, itemNum, codestr, datacontrol);
                             DataChart.fs.intstrstrEdit(0, codestr, datacontrol);
@@ -581,6 +587,8 @@ namespace Testplan
                         
                         if (!WebCheckpoint())
                             return;
+                        if (restoreVcom != null)
+                            UART.WebWriteBytes(restoreVcom);
                         if (minFlickercode == null)
                             throw new InvalidOperationException("没有有效的 Flicker 测点，未下发最佳 Vcom。");
                         ARMCode.fs.intintstrstrEdit(runStat, itemNum, "BestVcom " + minFlickercode, minFlicker.ToString());
@@ -721,14 +729,7 @@ namespace Testplan
                     {
                         CA410.Measurement();
 
-                        if (CA410.JEITAcheck == "true")
-                        {
-                            datacontrol = Convert.ToString(CA410.JEITA);
-                        }
-                        else if (CA410.FMAcheck == "true")
-                        {
-                            datacontrol = Convert.ToString(CA410.FMA);
-                        }
+                        datacontrol = Convert.ToString(CA410.FMA);
 
 
                         if (Flickerset == 0)

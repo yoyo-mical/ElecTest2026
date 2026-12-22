@@ -70,6 +70,15 @@ window.ElecRenderScriptColumns=function(columns,source,definitions,includeUnmark
  function showVertical(){
   layout.value='vertical';refreshLayout();updateParameters();
  }
+ columns.addEventListener('dblclick',event=>{
+  const block=event.target.closest('pre')?.parentElement;
+  if(!block||state?.busy)return;
+  const section=sections[[...columns.children].indexOf(block)];
+  if(!section)return;
+  const offset=editor.value.split('\n').slice(0,section.from).reduce((sum,line)=>sum+line.length+1,0);
+  showVertical();
+  editor.focus();editor.setSelectionRange(offset,offset);
+ });
  window.ElecShowVerticalScript=showVertical;
  layout.addEventListener('change',()=>{refreshLayout();updateParameters();});
  editor.addEventListener('input',refreshLayout);

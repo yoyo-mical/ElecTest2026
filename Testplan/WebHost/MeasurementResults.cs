@@ -16,8 +16,27 @@ namespace Testplan {
         private void Remember(){history.Add(new Edit{groups=new HashSet<int>(deleted),points=removed.ToDictionary(k=>k.Key,k=>new HashSet<int>(k.Value))});if(history.Count>20)history.RemoveAt(0);}
         internal List<WebMeasurementGroup> Snapshot(bool includeDeleted=false){return Raw.Where(g=>includeDeleted||!deleted.Contains(g.runId)).Select(g=>new WebMeasurementGroup{runId=g.runId,displayNumber=g.displayNumber,batch=g.batch,completed=g.completed,testKey=g.testKey,title=g.title,metric=g.metric,unit=g.unit,axisX=g.axisX,hex=g.hex,decimals=g.decimals,expectedCount=g.expectedCount,sourcePointCount=g.points.Count,deleted=deleted.Contains(g.runId),points=deleted.Contains(g.runId)?new List<WebPoint>():g.points.Where(p=>!removed.ContainsKey(g.runId)||!removed[g.runId].Contains(p.index)).Select(p=>new WebPoint{index=p.index,x=p.x,y=p.y,parameters=p.parameters}).ToList()}).ToList();}
         internal void DeleteGroups(int[] ids){if(ids==null||ids.Length==0)throw new InvalidOperationException("请选择测量组。");if(ids.Any(id=>!Raw.Any(g=>g.runId==id)))throw new InvalidOperationException("测量组不存在。");if(ids.Any(id=>Raw.Any(g=>g.runId==id&&!g.completed)))throw new InvalidOperationException("正在采集的组不能删除，请选择已结束的组。");Remember();foreach(int id in ids)deleted.Add(id);}
-        internal void DeletePoints(int id,int[] ids){var g=Raw.SingleOrDefault(x=>x.runId==id);if(g==null||deleted.Contains(id)||ids==null||ids.Length==0||ids.Any(n=>!g.points.Any(p=>p.index==n)))throw new InvalidOperationException("测量点不存在。");if(!g.completed)throw new InvalidOperationException("正在采集的组不能删除测量点。");Remember();if(!removed.ContainsKey(id))removed[id]=new HashSet<int>();foreach(int n in ids)removed[id].Add(n);}
-        internal void Undo(){if(history.Count==0)throw new InvalidOperationException("没有可撤销的删除。");var last=history[history.Count-1];if(Raw.Any(g=>!g.completed&&(deleted.Contains(g.runId)!=last.groups.Contains(g.runId)||!PointsEqual(g.runId,last.points))))throw new InvalidOperationException("本次撤销涉及正在采集的组，请等待该组结束。");history.RemoveAt(history.Count-1);deleted=last.groups;removed=last.points;}
+        internal void DeletePoints(int id,int[] ids,bool safelyPaused=false){
+            var group=Raw.SingleOrDefault(g=>g.runId==id);
+            HashSet<int> hidden;
+            removed.TryGetValue(id,out hidden);
+            if(group==null||deleted.Contains(id)||ids==null||ids.Length==0||
+               ids.Any(n=>!group.points.Any(p=>p.index==n)||(hidden!=null&&hidden.Contains(n))))
+                throw new InvalidOperationException("测量点不存在。");
+            if(!group.completed&&!(safelyPaused&&ids.Length==1))
+                throw new InvalidOperationException("请暂停或停止采集后再删除单个测量点。");
+            Remember();
+            if(hidden==null)removed[id]=hidden=new HashSet<int>();
+            foreach(int index in ids)hidden.Add(index);
+        }
+        internal void Undo(bool safelyPaused=false){
+            if(history.Count==0)throw new InvalidOperationException("没有可撤销的删除。");
+            var last=history[history.Count-1];
+            if(Raw.Any(g=>!g.completed&&(deleted.Contains(g.runId)!=last.groups.Contains(g.runId)||
+                (!safelyPaused&&!PointsEqual(g.runId,last.points)))))
+                throw new InvalidOperationException("本次撤销涉及正在采集的组，请暂停或停止采集。");
+            history.RemoveAt(history.Count-1);deleted=last.groups;removed=last.points;
+        }
         private bool PointsEqual(int id,Dictionary<int,HashSet<int>> other){HashSet<int> a,b;return (removed.TryGetValue(id,out a)?a:new HashSet<int>()).SetEquals(other.TryGetValue(id,out b)?b:new HashSet<int>());}
         private static string Cell(string value){value=value??"";if(value.Length>0&&"=+@-".IndexOf(value[0])>=0)value="'"+value;return "\""+value.Replace("\"","\"\"")+"\"";}
         internal string Csv(int? id){return ToCsv(Snapshot().Where(g=>!id.HasValue||g.runId==id.Value).ToList());}

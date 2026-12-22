@@ -23,11 +23,28 @@ with scope['sync_playwright']() as playwright:
     page.evaluate("""() => openProjectEditor({
       tables:[
         [['Vcom 示例']],
-        [['Vcom 示例','VCOM','','//VCOM\\n102 Vcom1\\n103 Vcom2\\n//ENDVCOM']],
-        [['Vcom 示例','分段扫描示例','VCOM','']]
+        [['Vcom 示例','调整代码','','//VCOM\\n102 Vcom1\\n103 Vcom2\\n//ENDVCOM'],
+         ['Vcom 示例','混合模块','','//VCOM\\n102 Vcom1\\n103 OFFSET\\n//ENDVCOM\\n//CKH\\n104 VCOM_TEST\\n105 CKH\\n//ENDCKH\\n//VGH\\n106 VGH\\n//ENDVGH']],
+        [['Vcom 示例','分段扫描示例','调整代码','']]
       ], selected:'Vcom 示例', combine: rows => rows.map(row => row[3]).join('\\n')
     })""")
-    editor = page.locator('.project-editor')
+    editor = page.locator('.project-editor').filter(has=page.get_by_role('heading', name='参数默认值', include_hidden=True))
+    editor.get_by_role('button', name='混合模块', exact=True).click()
+    assert editor.get_by_role('button', name='使用回读值').count() == 1
+    assert editor.get_by_role('button', name='VCOM / VCOM1 使用回读值').is_visible()
+    editor.get_by_role('button', name='调整代码', exact=True).click()
+    readback = editor.get_by_role('button', name='VCOM / VCOM1 使用回读值')
+    default = editor.get_by_role('textbox', name='VCOM / VCOM1 默认值')
+    page.evaluate("testPush({bootInfo:{connected:true,fields:{vcom:'0x0123'}}})")
+    readback.click()
+    assert default.input_value() == ''
+    page.evaluate("testPush({bootInfo:{connected:true,fields:{vcom:'0x00D1'}}})")
+    readback.click()
+    assert default.input_value() == 'D1'
+    assert editor.get_by_role('textbox', name='VCOM / VCOM2 默认值').input_value() == ''
+    default.fill('30')
+    assert default.input_value() == '30'
+    editor.get_by_role('button', name='取消', exact=True).click()
     editor.get_by_role('button', name='测试 Recipe').click()
     editor.get_by_label('添加步骤类型').select_option('multi')
     scan = page.locator('.variable-scan')
@@ -129,5 +146,30 @@ with scope['sync_playwright']() as playwright:
     editor.get_by_role('table', name='配方步骤', exact=True).locator('tbody tr').dblclick()
     assert combinations.input_value() == '05 09\n03 07'
     assert generate() == mixed
+    scan.get_by_role('checkbox', name='扫描后下发最佳Vcom').uncheck()
+    scan.get_by_role('button', name='保存修改').click()
+    warning = page.get_by_role('dialog', name='未设置默认 Vcom')
+    assert '保留末点值' in warning.inner_text()
+    warning.get_by_role('button', name='取消', exact=True).click()
+    assert scan.is_visible() and recipe.evaluate('(el) => ElecCode.readStep(el.value.trim()).applyBest')
+    scan.get_by_role('button', name='保存修改').click()
+    warning.get_by_role('button', name='确定', exact=True).click()
+    assert '恢复 Panel 默认 Vcom（未设则保留末点）' in editor.get_by_role('table', name='配方步骤', exact=True).locator('tbody tr').inner_text()
+    editor.get_by_role('table', name='配方步骤', exact=True).locator('tbody tr').dblclick()
+    scan.get_by_role('button', name='保存修改').click()
+    scan.wait_for(state='hidden')
+    assert not warning.is_visible()
+    raw = recipe.input_value()
+    page.evaluate("""(line) => {
+      window.ElecProjectParameters=()=>[
+        {module:'Vcom',values:{VCOM1:{value:'20'},VCOM2:{value:'3A'},VCOM3:{value:''}}},
+        {module:'CKH',values:{CKH:{value:'21'}}}
+      ];
+      renderRichText([{text:line}]);
+    }""", raw)
+    assert '恢复 Panel 默认 Vcom（未设则保留末点）' in page.locator('#recipe-rows tr').first.inner_text()
+    for operation in ['recipe.run', 'recipe.current', 'recipe.step']:
+        page.evaluate('(op)=>command(op)', operation)
+        assert page.evaluate('testRequests.at(-1).args.panelVcomDefaults') == {'VCOM/VCOM1': '20', 'VCOM/VCOM2': '3A'}
     assert not errors, errors
-    print('PASS mixed modes, duplicate points, row order, old recipe compatibility, and save/reopen')
+    print('PASS segmented scans, editable Vcom readback, editing confirmation and no repeat prompt')

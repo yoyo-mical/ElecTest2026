@@ -503,11 +503,17 @@
  overflow:visible;
  margin:0;
 }
-.project-editor .pe-code-parameters [data-id=parameters] label {
+.project-editor .pe-code-parameters [data-id=parameters] .pe-parameter-row {
+ display:grid;
+ align-items:center;
+ gap:6px;
  grid-template-columns:minmax(0,1fr) minmax(65px,30%);
  padding:8px 0;
  border-bottom:1px solid var(--theme-border);
  overflow-wrap:anywhere;
+}
+.project-editor .pe-code-parameters [data-id=parameters] .pe-readback-parameter {
+ grid-template-columns:minmax(0,1fr) minmax(45px,22%) auto;
 }
 .pe-code-parameters [data-id=parameters] input:last-child {grid-column:1/-1}
 .pe-code-parameters input {width:100%;box-sizing:border-box}
@@ -570,6 +576,8 @@
 }
 .pe-template-dialog>section {padding:14px;overflow:auto}
 .pe-template-dialog>section>label {display:inline-flex;align-items:center;gap:8px;margin-right:10px}
+.pe-template-bindings:not(:empty) {display:grid;gap:6px;margin-top:12px}
+.pe-template-bindings label {display:grid;grid-template-columns:minmax(8em,1fr) minmax(11em,2fr);align-items:center;gap:8px}
 .pe-template-dialog .pe-template-list {margin-top:12px;border:1px solid var(--theme-border)}
 .pe-template-list>div {
  display:grid;
@@ -706,11 +714,19 @@
 .pe-discard-dialog p:empty {display:none}
 .pe-discard-dialog form > input {box-sizing:border-box;width:100%;margin:12px 0 16px}
 
-#app #recipe #recipe-format,
 #app #recipe #recipe-table :is(th,td) {
  font-size:14px;
 }
 #app #recipe #recipe-table th {font-weight:600}
+#app #recipe #recipe-table :is(th,td):first-child {
+ width:calc(6ch + 12px)!important;
+ padding-inline:6px;
+ white-space:nowrap;
+ overflow-wrap:normal;
+ word-break:normal;
+ text-align:center;
+ font-variant-numeric:tabular-nums;
+}
 
 #patterns #fpga-details .fpga-params.fpga-solid-params {
  display:grid;

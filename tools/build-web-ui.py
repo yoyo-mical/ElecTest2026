@@ -26,6 +26,9 @@ for key in ['start-value','end-value','step-value']:s=s.replace('id="'+key+'" ty
 s=re.sub(r'(<textarea class="editor"[^>]*>).*?(</textarea>)',r'\1\2',s,flags=re.S);s=re.sub(r'(<div id="raw-recipe"[^>]*>).*?(</div>)',r'\1\2',s,flags=re.S)
 s=re.sub(r'(<select id="port">).*?(</select>)',r'\1\2',s,flags=re.S)
 s=re.sub(r'<select id="chart-project".*?</select>','<span id="chart-project">等待当前测试</span>',s,flags=re.S)
+s=s.replace('<th style="width:40px">#</th>','<th style="width:40px">序号</th>',1)
+# Remove the desktop Recipe toolbar's format action.
+s=s.replace('<button id="recipe-format" data-icon="format">格式刷</button>','',1)
 # Keep the hidden legend node used by the shared SVG renderer.
 s=s.replace('<input type="checkbox" checked>DownCOM','<input id="downcom" type="checkbox">DownCOM')
 s=s.replace('<div class="logo" data-icon="bolt"></div>','<div class="logo"><img class="brand-app-icon" src="brand-icon.svg" alt="ElecTest2026"></div>')
