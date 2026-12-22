@@ -145,3 +145,85 @@ html,body{height:100%;overflow:hidden}.stage{padding:0;width:100%;height:100%;ov
 :root[data-theme="ocean"] .project-editor main h3,
 :root[data-theme="ocean"] .variable-scan h3 {font-size:calc(20px * var(--ui-font-scale,1))!important}
 :root[data-theme="ocean"] .variable-scan table th {font-size:calc(14px * var(--ui-font-scale,1))!important}
+
+:root[data-theme="glass"] {
+ color-scheme:light;
+ --theme-page:#e5effa;
+ --theme-workspace:#f8fbff;
+ --theme-surface:#f3f8fd;
+ --theme-chrome:#e9f2fa;
+ --theme-border:#a6bdcf;
+ --theme-text:#17334e;
+ --theme-muted:#42627c;
+ --theme-accent:#125ea7;
+ --theme-tint:#dceefd;
+ --chart-muted:#41617b;
+ --chart-grid:#b3c8da;
+ --chart-minor:#d8e4ef;
+ --chart-line:#1765ae;
+ --chart-minimum:#107970;
+ --chart-surface:#fbfdff;
+ --red:#a12a40;
+ --glass-field:radial-gradient(ellipse at 4% 6%,#abd6ff 0,transparent 61%),
+  radial-gradient(ellipse at 97% 4%,#ffe0cb 0,transparent 57%),
+  radial-gradient(ellipse at 31% 104%,#adeadf 0,transparent 65%),
+  radial-gradient(ellipse at 100% 95%,#cdcaff 0,transparent 58%),#e3edf9;
+ --glass-pane:linear-gradient(145deg,#ffffffb8,#f9fcff73);
+ --glass-edge:inset 0 1px 0 #fff,0 4px 18px #294f7218;
+ --glass-action:linear-gradient(160deg,#1670bf,#094e98);
+ accent-color:var(--theme-accent);
+}
+:root[data-theme="glass"] #app {background:var(--glass-field);color:var(--theme-text)}
+:root[data-theme="glass"] #app .workspace {background:transparent}
+:root[data-theme="glass"] #app :is(.topbar,.commandbar) {
+ background:#ffffff69;
+ border-color:#ffffffca;
+ box-shadow:inset 0 -1px 0 #fff9;
+}
+:root[data-theme="glass"] #app .topbar :is(.brand,.brand span,.project,.top-right,.top-right>label) {
+ color:var(--theme-text);
+}
+:root[data-theme="glass"] #app .panel {
+ background:var(--glass-pane);
+ border-color:#ffffffd9;
+ border-radius:12px;
+ box-shadow:var(--glass-edge);
+}
+:root[data-theme="glass"] #app .panel-header {
+ background:#ffffff63;
+ border-bottom-color:#aac0d28f;
+ border-radius:11px 11px 0 0;
+}
+:root[data-theme="glass"] #app .panel.expanded {background:var(--theme-surface)}
+:root[data-theme="glass"] :is(#app,.project-editor,.variable-scan) :is(button.primary,#vs-generate) {
+ background:var(--glass-action);
+ border-color:#165fa5;
+ color:white;
+ box-shadow:inset 0 1px 0 #ffffff73,0 2px 7px #18588f33;
+}
+:root[data-theme="glass"] :is(#app,.project-editor,.variable-scan) :is(button.primary,#vs-generate):hover:not(:disabled) {
+ background:linear-gradient(160deg,#125da9,#083e77);
+ filter:none;
+}
+:root[data-theme="glass"] :is(.project-editor,.variable-scan,.appearance-settings-panel,.device-info-dialog) {
+ background:linear-gradient(140deg,#fafdfff7,#e9f4fff5);
+ border-color:#fff;
+ color:var(--theme-text);
+ box-shadow:inset 0 1px 0 #fff,0 16px 50px #264c7540;
+}
+:root[data-theme="glass"] :is(.project-editor,.variable-scan)::backdrop {
+ background:#203e5d50;
+ backdrop-filter:blur(3px);
+}
+:root[data-theme="glass"] :is(#raw-recipe,#editor,.pe-source,.serial-log,.table-wrap,.script-module-source) {
+ background:var(--theme-workspace);
+ color:var(--theme-text);
+}
+:root[data-theme="glass"] :is(#app,.project-editor,.variable-scan) :is(input,select,textarea)::placeholder {
+ color:var(--theme-muted);
+ opacity:1;
+}
+:root[data-theme="glass"] :is(#app,.project-editor,.variable-scan) :is(button,a,input,select,textarea,summary):focus-visible {
+ outline:2px solid var(--theme-accent);
+ outline-offset:2px;
+}
