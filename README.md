@@ -1,3 +1,20 @@
+# ElecTest2026 Windows x86 试用版
+
+源码提交 `331d2a5ac067320e08d14cdd552af7c6dacf3bfc`。
+
+- 外观设置新增「流光晶透」。
+- 跨项目复制 Recipe 时复用匹配的 Code，自动补建缺少的骨架。
+- Vcom 扫描支持项目默认值，Code 编辑支持手动采用设备回读值。
+- 包含最新的测试图案和运行界面调整。
+
+完整解压后运行根目录的 ElecTest2026.exe。需要 .NET Framework 4.8、WebView2 Runtime、原厂驱动、x86 VC++ 运行库和有效授权。主程序使用原厂 SDK 重新编译并完成混淆，启动器沿用上一版。未签名，尚未在 Windows 实机和真实仪器上验证。
+
+[下载 Windows x86 试用包](https://raw.githubusercontent.com/yoyo-mical/ElecTest2021/desktop-downloads/ElecTest2026-desktop-trial-331d2a5.zip)
+
+ZIP SHA-256 `f4377f5860a00ca41c4fbd8cc3e743bc7c68ec62c064b9d2fc68ac7ead6db0bc`
+
+---
+
 # ElecTest2026 便携桌面包
 
 ## ElecTest2026 Windows x86 试用版 · 2026-12-11 r1
