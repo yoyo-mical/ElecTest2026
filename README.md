@@ -1,5 +1,15 @@
 # ElecTest2026 Windows x86 试用版
 
+源码提交 ab4e4047189fa9fd77bbeee1e38c7ca50ae0012d。
+
+流光晶透放大面板使用直角，项目配置最大化增加边距。脚本编辑支持双击在横排与竖排间切换。包含单参数扫描显示与自由文本更新。Windows 实机与仪器联机尚未验证。
+
+[下载 ZIP](https://raw.githubusercontent.com/yoyo-mical/ElecTest2021/desktop-downloads/ElecTest2026-desktop-trial-ab4e404.zip)
+
+---
+
+# ElecTest2026 Windows x86 试用版
+
 源码提交 6edc6e65fce8496d35695c0d77251603eac4fe4a。
 
 配方与运行控制步骤表统一单参数扫描名称，范围、步长分别显示。包含上一版自由文本更新。Windows 实机与仪器联机尚未验证。
