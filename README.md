@@ -1,5 +1,15 @@
 # ElecTest2026 Windows x86 试用版
 
+源码提交 6edc6e65fce8496d35695c0d77251603eac4fe4a。
+
+配方与运行控制步骤表统一单参数扫描名称，范围、步长分别显示。包含上一版自由文本更新。Windows 实机与仪器联机尚未验证。
+
+[下载 ZIP](https://raw.githubusercontent.com/yoyo-mical/ElecTest2021/desktop-downloads/ElecTest2026-desktop-trial-6edc6e6.zip)
+
+---
+
+# ElecTest2026 Windows x86 试用版
+
 源码提交 `813d6fafc9a4d03fe9cf50951dc73dc306226cf3`。
 
 - 单参数扫描的自由文本统一为可读格式，多参数沿用原格式。
