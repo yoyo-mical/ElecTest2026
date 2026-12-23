@@ -1,5 +1,22 @@
 # ElecTest2026 Windows x86 试用版
 
+源码提交 `813d6fafc9a4d03fe9cf50951dc73dc306226cf3`。
+
+- 单参数扫描的自由文本统一为可读格式，多参数沿用原格式。
+- Recipe 步骤表文字居中，空值留白。
+- 流光晶透覆盖放大面板和弹窗，项目配置增加圆角、高光与阴影。
+- 自带与自定义图案均可重命名，优化 Code 字体、参数高亮和工具栏。
+
+完整解压后运行根目录 ElecTest2026.exe。需要 .NET Framework 4.8、WebView2 Runtime、原厂驱动、x86 VC++ 运行库及有效授权。主程序使用原厂 SDK 重编译并完成混淆，启动器沿用上一版。Windows 实机与仪器联机尚未验证。
+
+[下载 Windows x86 试用包](https://raw.githubusercontent.com/yoyo-mical/ElecTest2021/desktop-downloads/ElecTest2026-desktop-trial-813d6fa.zip)
+
+ZIP SHA-256 `f2d572ef1bc35cd4254edd5c686720462c8b9774d50e4497009391eb862d630f`
+
+---
+
+# ElecTest2026 Windows x86 试用版
+
 源码提交 `331d2a5ac067320e08d14cdd552af7c6dacf3bfc`。
 
 - 外观设置新增「流光晶透」。
