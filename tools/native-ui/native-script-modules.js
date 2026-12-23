@@ -80,6 +80,14 @@ window.ElecRenderScriptColumns=function(columns,source,definitions,includeUnmark
   showVertical();
   editor.focus();editor.setSelectionRange(offset,offset);
  });
+ editor.addEventListener('dblclick',()=>{
+  if(state?.busy||layout.value!=='vertical'||!sections.length)return;
+  const line=editor.value.slice(0,editor.selectionStart).split('\n').length-1;
+  const index=sections.findIndex(section=>line>=section.from&&line<section.from+section.content.length);
+  layout.value='horizontal';
+  layout.dispatchEvent(new Event('change'));
+  columns.children[index]?.scrollIntoView({block:'nearest',inline:'nearest'});
+ });
  window.ElecShowVerticalScript=showVertical;
  layout.addEventListener('change',()=>{refreshLayout();updateParameters();});
  editor.addEventListener('input',refreshLayout);
