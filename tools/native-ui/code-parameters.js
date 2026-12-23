@@ -193,6 +193,19 @@ window.ElecCode = (() => {
   const first=codeAt(scan.values[0]),last=codeAt(scan.values.at(-1));
   return [first,last].every(code=>/^[0-9A-F]{2}$/.test(code))?first+' → '+last:'';
  }
+ function singleScanSummary(scan){
+  const range=singleScanCodeRange(scan);
+  if(!range)return null;
+  const axis=scan.settings?.axes?.find(axis=>axis?.selected&&!axis.gray);
+  const label=axis?axis.block+'/'+axis.name:scan.labels?.[0];
+  const name=axis?.name??label?.split('/').at(-1)??scan.axes[0];
+  const column=scan.labels?.findIndex(item=>item.toUpperCase()===label?.toUpperCase())??0;
+  const points=scan.rows?.map(row=>row[0])??scan.values.map(row=>parseInt(row.slice(column*2,column*2+2),16));
+  const step=points[1]-points[0];
+  const spacing=Number.isInteger(step)&&step!==0&&points.slice(1).every((point,i)=>point-points[i]===step)
+   ?'步长 '+Math.abs(step).toString(16).toUpperCase():points.length+' 点';
+  return {name,range,spacing};
+ }
  function pointData(line){
   const scoped=readStep(line.trim());
   if(scoped?.metric==='-')return null;
@@ -315,6 +328,6 @@ window.ElecCode = (() => {
   if(!blocks.length&&!outside.length||!hasCommands(outside)||blocks.some(block=>!block.lines.length||!hasCommands(block.lines)))return source;
   return source.split('\n').filter(line=>line.trim()!==draftMarker).join('\n');
  }
- return {parse,sourceHighlight,projectSource,definitions,validate,renderLine,scanStep,readStep,readLegacyScan,singleScanCodeRange,pointData,isScoped,legacy,hex,
+ return {parse,sourceHighlight,projectSource,definitions,validate,renderLine,scanStep,readStep,readLegacyScan,singleScanCodeRange,singleScanSummary,pointData,isScoped,legacy,hex,
   codeSkeleton,isDraftCode,completeDraftCode,draftStep,bindDraftStep,showSingleScan,compileSingleScan};
 })();

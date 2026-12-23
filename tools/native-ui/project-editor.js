@@ -294,16 +294,9 @@ window.openProjectEditor=function(api){
   return scan.applyBest&&axes?.length>1?'下发 Flicker 最佳整组参数':bestVcomText(scan.applyBest===true);
  }
  function describeSingleScan(scan,time,setting){
-  const range=ElecCode.singleScanCodeRange(scan);
-  if(!range)return null;
-  const axis=scan.settings?.axes?.find(axis=>axis?.selected&&!axis.gray);
-  const label=axis?axis.block+'/'+axis.name:scan.labels?.[0];
-  const name=axis?.name??label?.split('/').at(-1)??scan.axes[0];
-  const column=scan.labels?.findIndex(item=>item.toUpperCase()===label?.toUpperCase())??0;
-  const points=scan.rows?.map(row=>row[0])??scan.values.map(row=>parseInt(row.slice(column*2,column*2+2),16));
-  const step=points[1]-points[0];
-  const spacing=Number.isInteger(step)&&step!==0&&points.slice(1).every((point,i)=>point-points[i]===step)
-   ?'步长 '+Math.abs(step).toString(16).toUpperCase():points.length+' 点';
+  const summary=ElecCode.singleScanSummary(scan);
+  if(!summary)return null;
+  const {name,range,spacing}=summary;
   return [name+' 单参数扫描',[range,spacing,displayTime(time),scan.metric==='Lv'||!setting?scan.metric:'',setting].filter(Boolean).join(' · ')];
  }
  function describeStep(line){

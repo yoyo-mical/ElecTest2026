@@ -571,9 +571,10 @@
   [...steps.rows].forEach((row,i)=>{
    const scoped=ElecCode.readStep(lines[i]);
    if(scoped&&Array.isArray(scoped.modules)&&Array.isArray(scoped.values)){
-    row.cells[1].textContent=scoped.metric==='-'?'下发 Code':'参数扫描';
-    row.cells[2].textContent=[scoped.modules.join(' + '),ElecCode.singleScanCodeRange(scoped)].filter(Boolean).join(' · ');
-    row.cells[3].textContent=scoped.metric==='-'?'一次':scoped.values.length+' 点';
+    const single=ElecCode.singleScanSummary(scoped);
+    row.cells[1].textContent=single?single.name+' 单参数扫描':scoped.metric==='-'?'下发 Code':'参数扫描';
+    row.cells[2].textContent=single?.range??scoped.modules.join(' + ');
+    row.cells[3].textContent=single?.spacing??(scoped.metric==='-'?'一次':scoped.values.length+' 点');
     row.cells[5].textContent=displayRecipeTime(scoped.time)+(scoped.metric==='-'?'':' · '+scoped.metric);
     if(scoped.applyBest){
      const count=scoped.settings?.axes?.filter(axis=>axis.selected).length;
@@ -584,13 +585,18 @@
    }
    const scan=ElecCode.readLegacyScan(lines[i]);
    if(!scan){
-    const legacy=/^\s*VCOM\s+\S+\s+\S+\s+\S+\s+\S+(?:\s+(\S+))?/i.exec(lines[i]);
-    if(legacy)row.cells[5].textContent+=legacy[1]?.toLowerCase()==='true'?' · 下发最佳 Vcom':defaultVcomSummary;
+    const legacy=/^\s*(VCOM|VGH|VGL|CKV|CKH)\s+\S+\s+\S+\s+\S+\s+\S+(?:\s+(\S+))?/i.exec(lines[i]);
+    if(legacy){
+     row.cells[1].textContent=legacy[1].toUpperCase()+' 单参数扫描';
+     if(legacy[1].toUpperCase()==='VCOM')row.cells[5].textContent+=legacy[2]?.toLowerCase()==='true'?' · 下发最佳 Vcom':defaultVcomSummary;
+    }
     return;
    }
-   row.cells[1].textContent='多参数扫描';
+   const single=ElecCode.singleScanSummary(scan);
+   row.cells[1].textContent=single?single.name+' 单参数扫描':'多参数扫描';
    row.cells[2].textContent=[scan.axes.map(axis=>isGray(axis)?scan.pattern+' · '+axis:axis).join(' + '),
     ElecCode.singleScanCodeRange(scan),scan.mode,scan.rows.length+' 点'].filter(Boolean).join(' · ');
+   if(single){row.cells[2].textContent=single.range;row.cells[3].textContent=single.spacing;}
    row.cells[2].textContent+=' · '+(scan.metric==='Lv'?'亮度':'Flicker');
    row.cells[5].textContent=displayRecipeTime(scan.delay);
    if(scan.metric==='Flicker'&&scan.axes.includes('VCOM'))row.cells[5].textContent+=defaultVcomSummary;
