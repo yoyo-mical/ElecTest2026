@@ -80,10 +80,14 @@ with scope['sync_playwright']() as playwright:
         if pattern_id != moved[-1]:
             category.select_option('常用')
     organizer.get_by_role('button', name='上移', exact=True).click()
-    organizer.get_by_role('button', name='重命名', exact=True).click()
+    organizer.get_by_role('button', name='分类重命名', exact=True).click()
     page.get_by_role('textbox', name='重命名分类').fill('实测常用')
     page.locator('.pe-discard-dialog').get_by_role('button', name='确认').click()
     expect(category).to_have_value('实测常用')
+    organizer.get_by_role('button', name='重命名图案', exact=True).click()
+    page.get_by_role('textbox', name='重命名图案').fill('自带校准图案')
+    page.locator('.pe-discard-dialog').get_by_role('button', name='确认').click()
+    expect(listing.get_by_role('button', name='自带校准图案', exact=True)).to_be_visible()
     check_contrast(organizer.get_by_role('button', name='保存', exact=True))
     if args.screenshots:
         args.screenshots.mkdir(parents=True, exist_ok=True)
@@ -110,6 +114,7 @@ with scope['sync_playwright']() as playwright:
     page.wait_for_function('testRequests.some(r => r.operation === "project.load")')
     panel.get_by_role('button', name='实测常用', exact=True).click()
     assert cards.evaluate_all('(cards)=>cards.map(card=>card.dataset.patternId)') == moved[::-1]
+    expect(cards.filter(has_text='自带校准图案')).to_have_count(1)
     writes = 'testRequests.filter(r=>r.operation.startsWith("pattern.")||r.operation==="serial.send")'
     assert page.evaluate(writes) == []
     panel.locator('[data-pattern-id=pictureBox10]').click()

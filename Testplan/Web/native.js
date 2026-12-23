@@ -29,7 +29,7 @@ for(const event of ['keyup','mouseup','input'])$('#raw-recipe').addEventListener
 async function command(operation,extra={}){
  const hadDirtyRecipe=recipeDirty;
  const recipeExecution=['recipe.run','recipe.current','recipe.step'].includes(operation);
- try{if(operation.startsWith('recipe.')&&operation!=='recipe.export'&&operation!=='recipe.import')window.ElecNormalizeRecipe?.();
+ try{if(operation.startsWith('recipe.')&&operation!=='recipe.import')window.ElecNormalizeRecipe?.();
  if((recipeExecution||operation==='arm.download')&&window.ElecCode?.isDraftCode($('#editor').value))
   throw Error('请先在项目的 Code 库补齐待填写的指令。');
  if(recipeExecution&&recipeText().split('\n').some(line=>window.ElecCode?.readStep(line.trim())?.needsCode))
@@ -59,7 +59,12 @@ function applyState(next,force=false){
  if(!next.authorized){$('#plot').replaceChildren();document.getElementById('auth-screen').hidden=false;dispatchEvent(new Event('native-state'));return;}document.getElementById('auth-screen').hidden=true;
  for(const [key,el] of fields){const value=next.fields?.[key];const options=next.choices?.[key];if(options&&el.tagName==='SELECT'&&JSON.stringify([...el.options].map(o=>o.value))!==JSON.stringify(options))el.replaceChildren(...options.map(v=>new Option(v,v)));el.disabled=next.enabled?.[key]===false||next.busy;if(value!==undefined&&(!dirtyFields.has(key)&&(force||document.activeElement!==el))){if(el.type==='checkbox')el.checked=value==='true';else el.value=recipeFieldDisplay(key,value);}}
  if(!dirtyFields.has('arm.script')&&(force||document.activeElement!==$('#editor')))$('#editor').value=next.script??'';
- if(!recipeDirty&&(force||document.activeElement!==$('#raw-recipe'))&&recipeText()!==(next.recipe??''))$('#raw-recipe').textContent=next.recipe??'';
+ if(!recipeDirty&&(force||document.activeElement!==$('#raw-recipe'))){
+  const incoming=next.recipe??'';
+  const visible=window.ElecCode&&$('#text-mode').getAttribute('aria-pressed')==='true'
+   ?incoming.split('\n').map(ElecCode.showSingleScan).join('\n'):incoming;
+  if(recipeText()!==visible)$('#raw-recipe').textContent=visible;
+ }
  $('#serial-state').textContent=(next.serialState||'未连接').replace(/^串口/,'');$('#serial-state').title=next.serialState||'';$('#serial-state').classList.toggle('connected',next.serialConnected);$('#serial-dot').classList.toggle('green',next.serialConnected);
  $('#ca-state').textContent=(next.meterState||'未连接').replace(/^仪器/,'');$('#ca-state').title=next.meterState||'';$('#ca-state').classList.toggle('connected',next.meterConnected);$('#ca-dot').classList.toggle('green',next.meterConnected);
  $('#connect').lastChild.textContent=next.serialConnected?'关闭串口':'打开串口';$('#ca-connect').lastChild.textContent=next.meterConnected?'断开仪器':'连接仪器';

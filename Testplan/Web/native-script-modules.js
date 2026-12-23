@@ -46,6 +46,7 @@ window.ElecRenderScriptColumns=function(columns,source,definitions,includeUnmark
  columns.className='script-module-columns';columns.hidden=true;
  codeArea.after(columns);
  const layout=document.createElement('select');
+ layout.id='script-layout';
  layout.setAttribute('aria-label','脚本排列');
  layout.append(new Option('横排','horizontal'),new Option('竖排','vertical'));
  toolbar.prepend(layout);

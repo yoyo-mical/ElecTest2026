@@ -114,7 +114,7 @@ function show(entry){
  const row=entry.row;
  const source=entry.source||entry;
  details.replaceChildren();
- const title=document.createElement('strong');title.textContent=entry.source?entry.label:({'01':'三分之一黑框','07':'三分之一白框'})[row.code]||row.name;details.append(title);summary.textContent='参数调整 · '+title.textContent;
+ const title=document.createElement('strong');title.textContent=entry.source||patternNames.has(entry.id)?entry.label:({'01':'三分之一黑框','07':'三分之一白框'})[row.code]||row.name;details.append(title);summary.textContent='参数调整 · '+title.textContent;
  const preview=document.createElement('figure');preview.className='fpga-annotated';details.append(preview);
  if(Object.hasOwn(crosstalkWindows,row.code)){
   const drawing=document.createElement('div');drawing.className='fpga-window';
@@ -317,8 +317,17 @@ function loadPreset(preset){
 }
 const stored=readStorage();
 let presets=Array.isArray(stored?.presets)?stored.presets.filter(loadPreset):[];
-function writeCatalog(nextGroups,nextPresets=presets){
- localStorage.setItem(layoutKey,JSON.stringify({groups:nextGroups,presets:nextPresets}));
+let patternNames=new Map(Object.entries(stored?.names||{}).filter(([id,name])=>
+ cards.has(id)&&!cards.get(id).source&&typeof name==='string'&&name.trim()&&name.length<=48));
+function setCardName(id,name){
+ const entry=cards.get(id);
+ entry.label=name;
+ entry.card.setAttribute('aria-label',name);
+ entry.card.lastElementChild.textContent=name;
+}
+for(const [id,name] of patternNames)setCardName(id,name);
+function writeCatalog(nextGroups,nextPresets=presets,nextNames=patternNames){
+ localStorage.setItem(layoutKey,JSON.stringify({groups:nextGroups,presets:nextPresets,names:Object.fromEntries(nextNames)}));
 }
 function readCatalog(saved){
  const groups=[],seen=new Set();
@@ -404,6 +413,7 @@ function openSavePattern(source,frame,label){
 }
 function openOrganizer(){
  const draft=structuredClone(groups);
+ const draftNames=new Map(patternNames);
  const draftPresets=new Map(presets.map(preset=>[preset.id,{...preset}]));
  let current=draft.find(group=>group.name===select.value)||draft[0];
  let picked=current.ids.includes(selectedId)?selectedId:current.ids[0]??null,dragged=null;
@@ -412,7 +422,7 @@ function openOrganizer(){
  dialog.setAttribute('aria-label','整理图案');
  dialog.innerHTML='<header><h2>整理图案</h2><button data-cancel type="button">关闭</button></header>'
   +'<div class="fpga-organizer-tools"><label>分类 <select aria-label="整理分类"></select></label>'
-  +'<button data-add type="button">新增分类</button><button data-rename type="button">重命名</button>'
+  +'<button data-add type="button">新增分类</button><button data-rename type="button">分类重命名</button>'
   +'<button data-delete type="button">删除空分类</button></div>'
   +'<ol aria-label="图案顺序"></ol>'
   +'<div class="fpga-organizer-tools"><button data-up type="button">上移</button><button data-down type="button">下移</button>'
@@ -429,7 +439,7 @@ function openOrganizer(){
   target.replaceChildren(...draft.filter(group=>group!==current).map(group=>new Option(group.name)));
   if([...target.options].some(option=>option.value===destination))target.value=destination;
   list.replaceChildren(...current.ids.map(id=>{
-   const name=draftPresets.get(id)?.name??cards.get(id).label;
+   const name=draftPresets.get(id)?.name??draftNames.get(id)??cards.get(id).label;
    const item=document.createElement('li'),button=document.createElement('button');
    item.draggable=true;button.type='button';button.textContent=name;
    button.title=name;
@@ -458,7 +468,8 @@ function openOrganizer(){
   find('[data-down]').disabled=index<0||index>=current.ids.length-1;
   find('[data-move]').disabled=index<0||!target.options.length;
   find('[data-delete]').disabled=!!current.ids.length||draft.length===1;
-  find('[data-rename-pattern]').disabled=find('[data-delete-pattern]').disabled=!draftPresets.has(picked);
+  find('[data-rename-pattern]').disabled=index<0;
+  find('[data-delete-pattern]').disabled=!draftPresets.has(picked);
  }
  function switchCategory(group,selected=group.ids[0]??null){
   current=group;picked=selected;list.scrollTop=0;feedback('');refresh();
@@ -485,13 +496,14 @@ function openOrganizer(){
  find('[data-add]').onclick=()=>editName(true);
  find('[data-rename]').onclick=()=>editName(false);
  find('[data-rename-pattern]').onclick=async()=>{
-  const preset=draftPresets.get(picked);
-  if(!preset)return;
-  const entered=await ElecPrompt('重命名图案',preset.name);
+  const id=picked,entry=cards.get(id),preset=draftPresets.get(id);
+  if(!entry)return;
+  const entered=await ElecPrompt('重命名图案',preset?.name??draftNames.get(id)??entry.label);
   if(entered===null)return;
   const name=entered.trim();
   if(!name||name.length>48){feedback('图案名称不能为空，最多 48 个字符。');return;}
-  preset.name=name;feedback('');refresh();
+  if(preset)preset.name=name;else draftNames.set(id,name);
+  feedback('');refresh();
  };
  find('[data-delete-pattern]').onclick=async()=>{
   const id=picked,preset=draftPresets.get(id);
@@ -519,14 +531,16 @@ function openOrganizer(){
  find('[data-save]').onclick=()=>{
   const nextPresets=draft.flatMap(group=>group.ids.filter(id=>draftPresets.has(id))
    .map(id=>({...draftPresets.get(id),category:group.name})));
-  try{writeCatalog(draft,nextPresets);}
+  try{writeCatalog(draft,nextPresets,draftNames);}
   catch{feedback('无法保存图案整理结果，请检查本地存储权限。');return;}
   for(const preset of presets)if(!draftPresets.has(preset.id))cards.delete(preset.id);
   for(const {id,name,category} of nextPresets){
    const entry=cards.get(id);
-   entry.label=name;entry.category=category;
-   entry.card.setAttribute('aria-label',name);entry.card.lastElementChild.textContent=name;
+   entry.category=category;
+   setCardName(id,name);
   }
+  patternNames=draftNames;
+  for(const [id,name] of patternNames)setCardName(id,name);
   presets=nextPresets;
   groups=draft;renderTabs(current.name);render();dialog.close();
  };

@@ -3,7 +3,7 @@ window.openProjectEditor=function(api){
  let tables=api.tables,product=api.selected||tables[0][0]?.[0]||'',kind=1,original='',drafts=[],dirty=false,busy=false;
  const dialog=document.createElement('dialog');
  dialog.className='project-editor';
- dialog.innerHTML='<header><h2>ElecTest2026　项目配置</h2><button data-id="maximize" aria-pressed="false">最大化</button><button data-id="close">关闭</button></header><section class="pe-project"><label for="pe-product">产品项目</label><select id="pe-product" aria-label="配置产品"></select><button data-id="create">新建项目</button><details><summary>⋯</summary><button data-id="openOther">打开其他项目配置</button><button data-id="rename">重命名项目</button><button data-id="drop">删除项目</button><button data-id="merge">合并配置</button></details><small></small></section><div class="pe-grid"><aside><nav><button data-id="codes">Code 库</button><button data-id="recipes">测试 Recipe</button></nav><div class="pe-search"><input type="search" aria-label="搜索名称"><button data-id="add"></button></div><button class="pe-template-entry" data-id="templates" hidden>从模板添加</button><div data-id="list"></div></aside><div class="pe-split" role="separator" aria-label="调整项目列表宽度" aria-orientation="vertical" tabindex="0"></div><main><div class="pe-editor-title"><h3 data-id="title"></h3><button data-id="delete">删除 Code</button><button type="button" data-id="deleteRecipe" hidden>删除 Recipe</button></div><div data-id="chunks"></div><div class="pe-fields"><label>显示名称 <input data-id="name"></label><label data-id="hexLabel">默认值（HEX） <input data-id="hex" placeholder="可留空"></label></div><div data-id="refs"></div><div data-id="recipeTools" hidden><label>添加步骤类型 <select data-id="newStepType" aria-label="添加步骤类型"><option value="">请选择</option><option value="multi">参数扫描</option><option value="send">下发项目 Code</option><option value="Pattern">Pattern · 图案</option><option value="DownLoad">DownLoad · 原始下发</option><option value="Read">Read · 读取代码文件</option><option value="Save">Save · 保存结果</option><option value="Goto">Goto · 跳转</option><option value="Lv">Lv · 亮度</option><option value="Position">Position · 移动位置</option><option value="Flicker">Flicker · 闪烁</option><option value="DelayMs">Delay · 延时</option></select></label><button data-id="moveStepUp" title="上移当前步骤">↑ 上移</button><button data-id="moveStepDown" title="下移当前步骤">↓ 下移</button><small data-id="insertHint"></small></div><nav><strong data-id="heading"></strong><div data-id="recipeViews" aria-label="配方视图" hidden><button data-id="tableView" aria-pressed="true">步骤表</button><button data-id="sourceView" aria-pressed="false">原文</button></div><button data-id="format">格式刷</button><button type="button" data-id="deleteSteps" hidden>删除步骤</button><button data-id="cancel">取消</button><button data-id="copy">另存为新测试</button><button data-id="save" class="primary"></button></nav><div class="pe-step-sheet" hidden><table aria-label="配方步骤"><thead><tr><th scope="col">#</th><th scope="col">步骤</th><th scope="col">设置</th></tr></thead><tbody></tbody></table></div><div class="pe-source"><pre class="pe-line-numbers" aria-hidden="true"></pre><div class="pe-source-stack"><pre class="pe-code-ink" aria-hidden="true"></pre><textarea wrap="off" spellcheck="false" aria-label="原文"></textarea></div></div></main><div class="pe-split pe-step-split" role="separator" aria-label="调整步骤参数宽度" aria-orientation="vertical" tabindex="0" hidden></div><section id="pe-code-parameters" class="pe-step-parameters pe-code-parameters" hidden><h3>参数默认值</h3><p data-id="noParameters">此模块没有可配置参数。</p><div data-id="parameters" hidden><div></div></div></section><section id="pe-step-parameters" class="pe-step-parameters" hidden><div class="pe-step-heading"><h3>步骤参数</h3><label>时间单位 <select data-id="timeUnit" aria-label="时间单位"><option value="ms">ms</option><option value="s">s</option></select></label></div><div data-id="ordinaryStep"></div></section></div><output role="status"></output>';
+ dialog.innerHTML='<header><h2>ElecTest2026　项目配置</h2><button data-id="maximize" aria-pressed="false">最大化</button><button data-id="close">关闭</button></header><section class="pe-project"><label for="pe-product">产品项目</label><select id="pe-product" aria-label="配置产品"></select><button data-id="create">新建项目</button><details><summary>⋯</summary><button data-id="openOther">打开其他项目配置</button><button data-id="rename">重命名项目</button><button data-id="drop">删除项目</button><button data-id="merge">合并配置</button></details><small></small></section><div class="pe-grid"><aside><nav><button data-id="codes">Code 库</button><button data-id="recipes">测试 Recipe</button></nav><div class="pe-search"><input type="search" aria-label="搜索名称"><div class="pe-search-actions"><button class="pe-template-entry" data-id="templates" hidden>从模板添加</button><button data-id="add"></button></div></div><div data-id="list"></div></aside><div class="pe-split" role="separator" aria-label="调整项目列表宽度" aria-orientation="vertical" tabindex="0"></div><main><div class="pe-editor-title"><h3 data-id="title"></h3><button data-id="delete">删除 Code</button><button type="button" data-id="deleteRecipe" hidden>删除 Recipe</button></div><div data-id="chunks"></div><div class="pe-fields"><label>显示名称 <input data-id="name"></label><label data-id="hexLabel">默认值（HEX） <input data-id="hex" placeholder="可留空"></label></div><div data-id="refs"></div><div data-id="recipeTools" hidden><label>添加步骤类型 <select data-id="newStepType" aria-label="添加步骤类型"><option value="">请选择</option><option value="multi">参数扫描</option><option value="send">下发项目 Code</option><option value="Pattern">Pattern · 图案</option><option value="DownLoad">DownLoad · 原始下发</option><option value="Read">Read · 读取代码文件</option><option value="Save">Save · 保存结果</option><option value="Goto">Goto · 跳转</option><option value="Lv">Lv · 亮度</option><option value="Position">Position · 移动位置</option><option value="Flicker">Flicker · 闪烁</option><option value="DelayMs">Delay · 延时</option></select></label><button data-id="moveStepUp" title="上移当前步骤">↑ 上移</button><button data-id="moveStepDown" title="下移当前步骤">↓ 下移</button><small data-id="insertHint"></small></div><nav><strong data-id="heading"></strong><div data-id="recipeViews" aria-label="配方视图" hidden><button data-id="tableView" aria-pressed="true">步骤表</button><button data-id="sourceView" aria-pressed="false">原文</button></div><button data-id="format">格式刷</button><button type="button" data-id="deleteSteps" hidden>删除步骤</button><button data-id="cancel">取消</button><button data-id="copy">另存为新测试</button><button data-id="save" class="primary"></button></nav><div class="pe-step-sheet" hidden><table aria-label="配方步骤"><thead><tr><th scope="col">#</th><th scope="col">步骤</th><th scope="col">设置</th></tr></thead><tbody></tbody></table></div><div class="pe-source"><pre class="pe-line-numbers" aria-hidden="true"></pre><div class="pe-source-stack"><pre class="pe-code-ink" aria-hidden="true"></pre><textarea wrap="off" spellcheck="false" aria-label="原文"></textarea></div></div></main><div class="pe-split pe-step-split" role="separator" aria-label="调整步骤参数宽度" aria-orientation="vertical" tabindex="0" hidden></div><section id="pe-code-parameters" class="pe-step-parameters pe-code-parameters" hidden><h3>参数默认值</h3><p data-id="noParameters">此模块没有可配置参数。</p><div data-id="parameters" hidden><div></div></div></section><section id="pe-step-parameters" class="pe-step-parameters" hidden><div class="pe-step-heading"><h3>步骤参数</h3><label>时间单位 <select data-id="timeUnit" aria-label="时间单位"><option value="ms">ms</option><option value="s">s</option></select></label></div><div data-id="ordinaryStep"></div></section></div><output role="status"></output>';
  document.body.append(dialog);
  const get=id=>dialog.querySelector('[data-id="'+id+'"]'),select=dialog.querySelector('select'),search=dialog.querySelector('[type=search]'),body=dialog.querySelector('textarea'),msg=dialog.querySelector('output');
  const gutter=dialog.querySelector('.pe-line-numbers');
@@ -260,6 +260,11 @@ window.openProjectEditor=function(api){
  }
  function showRecipeView(view){
   closeStepMenu();
+  if(kind===2){
+   const convert=view==='source'?ElecCode.showSingleScan:ElecCode.compileSingleScan;
+   const next=body.value.split('\n').map(convert).join('\n');
+   if(next!==body.value){body.value=next;numberLines();if(view==='table')recipeSteps();}
+  }
   recipeView=view;
   const isRecipe=kind===2,table=isRecipe&&view==='table';
   get('recipeViews').hidden=!isRecipe;
@@ -288,6 +293,19 @@ window.openProjectEditor=function(api){
   const axes=scan?.settings?.axes?.filter(axis=>axis.selected);
   return scan.applyBest&&axes?.length>1?'下发 Flicker 最佳整组参数':bestVcomText(scan.applyBest===true);
  }
+ function describeSingleScan(scan,time,setting){
+  const range=ElecCode.singleScanCodeRange(scan);
+  if(!range)return null;
+  const axis=scan.settings?.axes?.find(axis=>axis?.selected&&!axis.gray);
+  const label=axis?axis.block+'/'+axis.name:scan.labels?.[0];
+  const name=axis?.name??label?.split('/').at(-1)??scan.axes[0];
+  const column=scan.labels?.findIndex(item=>item.toUpperCase()===label?.toUpperCase())??0;
+  const points=scan.rows?.map(row=>row[0])??scan.values.map(row=>parseInt(row.slice(column*2,column*2+2),16));
+  const step=points[1]-points[0];
+  const spacing=Number.isInteger(step)&&step!==0&&points.slice(1).every((point,i)=>point-points[i]===step)
+   ?'步长 '+Math.abs(step).toString(16).toUpperCase():points.length+' 点';
+  return [name+' 单参数扫描',[range,spacing,displayTime(time),scan.metric==='Lv'||!setting?scan.metric:'',setting].filter(Boolean).join(' · ')];
+ }
  function describeStep(line){
   const step=ElecCode.readStep(line);
   if(step&&Array.isArray(step.modules)&&Array.isArray(step.values)){
@@ -295,7 +313,7 @@ window.openProjectEditor=function(api){
    const subject=[...step.modules,...(step.gray!=='-'?['图案灰阶']:[])].join(' + ');
    if(step.needsCode)return [type,[subject,ElecCode.singleScanCodeRange(step),'待补齐 Code'].filter(Boolean).join(' · ')];
    const setting=scanWritebackText(step);
-   return [type,step.metric==='-'?subject:[subject,ElecCode.singleScanCodeRange(step),step.values.length+' 点',step.metric,displayTime(step.time),setting].filter(Boolean).join(' · ')];
+   return describeSingleScan(step,step.time,setting)??[type,step.metric==='-'?subject:[subject,ElecCode.singleScanCodeRange(step),step.values.length+' 点',step.metric,displayTime(step.time),setting].filter(Boolean).join(' · ')];
   }
   const [name,...args]=line.trim().split(/\s+/);
   if(name==='DelayMs')return ['延时',displayTime(args[0])];
@@ -307,7 +325,7 @@ window.openProjectEditor=function(api){
   if(name==='MultiScan'&&args.length>=5){
    const scan=ElecCode.readLegacyScan(line.trim());
    const setting=scan?.metric==='Flicker'&&scan.axes.includes('VCOM')?bestVcomText(false):'';
-   return ['多参数扫描',[args[3],ElecCode.singleScanCodeRange(scan),args[4].split(';').length+' 点',args[1],displayTime(args[0]),setting].filter(Boolean).join(' · ')];
+   return describeSingleScan(scan,args[0],setting)??['多参数扫描',[args[3],args[4].split(';').length+' 点',args[1],displayTime(args[0]),setting].filter(Boolean).join(' · ')];
   }
   if(/^(CKH|CKV|VGH|VGL|VCOM)$/i.test(name)&&args.length>=4){
    const summary=args[0]+' → '+args[1]+' · 步长 '+args[2]+' · '+displayTime(args[3]);
@@ -417,9 +435,10 @@ window.openProjectEditor=function(api){
   else if(ordinaryTypes.has(line.trim().split(/\s+/)[0]))showSelectedParameters();
   else{
    showRecipeView('source');
-   const start=lines.slice(0,selectedStep).reduce((offset,text)=>offset+text.length+1,0);
+   const visible=body.value.split('\n');
+   const start=visible.slice(0,selectedStep).reduce((offset,text)=>offset+text.length+1,0);
    body.focus();
-   body.setSelectionRange(start,start+line.length);
+   body.setSelectionRange(start,start+visible[selectedStep].length);
    body.scrollTop=Math.max(0,(selectedStep-2)*parseFloat(getComputedStyle(body).lineHeight));
   }
  }
@@ -1054,6 +1073,7 @@ window.openProjectEditor=function(api){
   const rows=drafts.length?drafts:[current()],seen=new Set();
   for(const raw of rows){
    const r=[...raw];
+   if(kind===2)r[3]=r[3].split('\n').map(ElecCode.compileSingleScan).join('\n');
    if(asNew){const name=await ElecPrompt('新测试名称',r[1]);if(!name)return;r[1]=name.trim();}
    if(!r[1]||!r[3].trim()||/[;；\r\n]/.test(r[1]))throw Error('请填写有效名称和原文。');
    if(kind===1){

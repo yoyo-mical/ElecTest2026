@@ -148,11 +148,11 @@ html,body{height:100%;overflow:hidden}.stage{padding:0;width:100%;height:100%;ov
 
 :root[data-theme="glass"] {
  color-scheme:light;
- --theme-page:#e5effa;
+ --theme-page:#dce9f7;
  --theme-workspace:#f8fbff;
- --theme-surface:#f3f8fd;
- --theme-chrome:#e9f2fa;
- --theme-border:#a6bdcf;
+ --theme-surface:#eff6fc;
+ --theme-chrome:#e3edf7;
+ --theme-border:#9db6cd;
  --theme-text:#17334e;
  --theme-muted:#42627c;
  --theme-accent:#125ea7;
@@ -164,12 +164,12 @@ html,body{height:100%;overflow:hidden}.stage{padding:0;width:100%;height:100%;ov
  --chart-minimum:#107970;
  --chart-surface:#fbfdff;
  --red:#a12a40;
- --glass-field:radial-gradient(ellipse at 4% 6%,#abd6ff 0,transparent 61%),
-  radial-gradient(ellipse at 97% 4%,#ffe0cb 0,transparent 57%),
-  radial-gradient(ellipse at 31% 104%,#adeadf 0,transparent 65%),
-  radial-gradient(ellipse at 100% 95%,#cdcaff 0,transparent 58%),#e3edf9;
- --glass-pane:linear-gradient(145deg,#ffffffb8,#f9fcff73);
- --glass-edge:inset 0 1px 0 #fff,0 4px 18px #294f7218;
+ --glass-field:radial-gradient(ellipse at 4% 6%,#98c8f7 0,transparent 61%),
+  radial-gradient(ellipse at 97% 4%,#f7cfb7 0,transparent 57%),
+  radial-gradient(ellipse at 31% 104%,#9cdbd3 0,transparent 65%),
+  radial-gradient(ellipse at 100% 95%,#bbb9f0 0,transparent 58%),#d9e6f4;
+ --glass-pane:linear-gradient(145deg,#ffffffb8,#edf7ff58);
+ --glass-edge:inset 0 1px 0 #fff,inset 0 0 0 1px #ffffff5c,0 5px 18px #294f7229;
  --glass-action:linear-gradient(160deg,#1670bf,#094e98);
  accent-color:var(--theme-accent);
 }
@@ -194,7 +194,10 @@ html,body{height:100%;overflow:hidden}.stage{padding:0;width:100%;height:100%;ov
  border-bottom-color:#aac0d28f;
  border-radius:11px 11px 0 0;
 }
-:root[data-theme="glass"] #app .panel.expanded {background:var(--theme-surface)}
+:root[data-theme="glass"] #app .panel.expanded {
+ background:var(--glass-pane),var(--glass-field);
+ box-shadow:var(--glass-edge),0 15px 45px #23466836;
+}
 :root[data-theme="glass"] :is(#app,.project-editor,.variable-scan) :is(button.primary,#vs-generate) {
  background:var(--glass-action);
  border-color:#165fa5;
@@ -205,17 +208,30 @@ html,body{height:100%;overflow:hidden}.stage{padding:0;width:100%;height:100%;ov
  background:linear-gradient(160deg,#125da9,#083e77);
  filter:none;
 }
-:root[data-theme="glass"] :is(.project-editor,.variable-scan,.appearance-settings-panel,.device-info-dialog) {
- background:linear-gradient(140deg,#fafdfff7,#e9f4fff5);
- border-color:#fff;
+/* Keep overlay surfaces translucent while giving dense editors and tables a solid base. */
+:root[data-theme="glass"] :is(dialog,.appearance-settings-panel,.device-info-dialog,.project-dropdown-menu) {
+ background:linear-gradient(140deg,#f6fbffe8,#deebf7b8);
+ backdrop-filter:blur(14px);
+ border-color:#ffffffdf;
  color:var(--theme-text);
- box-shadow:inset 0 1px 0 #fff,0 16px 50px #264c7540;
+ box-shadow:var(--glass-edge),0 16px 50px #264c7540;
 }
-:root[data-theme="glass"] :is(.project-editor,.variable-scan)::backdrop {
+:root[data-theme="glass"] dialog::backdrop {
  background:#203e5d50;
  backdrop-filter:blur(3px);
 }
-:root[data-theme="glass"] :is(#raw-recipe,#editor,.pe-source,.serial-log,.table-wrap,.script-module-source) {
+:root[data-theme="glass"] dialog.project-editor:has(>.pe-grid) {
+ background:var(--glass-pane),var(--glass-field);
+ border-radius:16px;
+ box-shadow:var(--glass-edge),0 22px 60px #213e6752;
+}
+:root[data-theme="glass"] .project-editor .pe-grid > :is(aside,main,.pe-step-parameters) {
+ background:var(--glass-pane);
+ border-color:#ffffffd9;
+ border-radius:11px;
+ box-shadow:var(--glass-edge);
+}
+:root[data-theme="glass"] :is(#raw-recipe,.script-source-stack,.pe-source,.serial-log,.script-module-source,.table-wrap) {
  background:var(--theme-workspace);
  color:var(--theme-text);
 }
@@ -226,4 +242,9 @@ html,body{height:100%;overflow:hidden}.stage{padding:0;width:100%;height:100%;ov
 :root[data-theme="glass"] :is(#app,.project-editor,.variable-scan) :is(button,a,input,select,textarea,summary):focus-visible {
  outline:2px solid var(--theme-accent);
  outline-offset:2px;
+}
+
+#recipe-table :is(th,td) {
+ text-align:center;
+ vertical-align:middle;
 }

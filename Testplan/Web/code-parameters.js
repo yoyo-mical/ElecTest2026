@@ -216,6 +216,80 @@ window.ElecCode = (() => {
    return [gamma?value:hex(value)];
   })};
  }
+ const singleScanSources=new Map(),singleScanIds=new Map();
+ function showSingleScan(line){
+  const raw=line.trim();
+  const simple=/^(VCOM|VGH|VGL|CKV|CKH) ([\dA-F]{1,2}) ([\dA-F]{1,2}) ([\dA-F]{1,2}) (\d+)(?: (true|false))?$/i.exec(raw);
+  if(simple){
+   const [,name,start,end,step,time,best]=simple;
+   const vcom=name.toUpperCase()==='VCOM';
+   return `扫描 ${name.toUpperCase()} ${start.toUpperCase()} → ${end.toUpperCase()} 步长 ${step.toUpperCase()} 间隔 ${time}ms 测量 ${vcom?'Flicker '+(best?.toLowerCase()==='true'?'下发最佳':'恢复默认'):'Lv'}`;
+  }
+  const scoped=readStep(raw),scan=scoped||readLegacyScan(raw);
+  const range=singleScanCodeRange(scan);
+  if(!range)return line;
+  const axis=scoped?.settings?.axes?.find(axis=>axis?.selected&&!axis.gray);
+  const label=axis?axis.block+'/'+axis.name:scoped?.labels?.[0];
+  const col=scoped?.labels.findIndex(item=>item.toUpperCase()===label?.toUpperCase())??0;
+  const codes=scoped?scoped.values.map(row=>row.slice(col*2,col*2+2)):scan.rows.map(row=>hex(row[0]));
+  const values=codes.map(code=>parseInt(code,16));
+  const delta=values[1]-values[0];
+  const uniform=delta&&values.slice(1).every((value,i)=>value-values[i]===delta);
+  const name=label??scan.axes[0];
+  const best=scan.metric==='Flicker'&&/^VCOM(?:\/|$)/i.test(name)?(scan.applyBest?' 下发最佳':' 恢复默认'):'';
+  let id=singleScanIds.get(raw);
+  if(!id){id=crypto.randomUUID().slice(-12);singleScanIds.set(raw,id);}
+  const text=`扫描 ${name} ${uniform?range+' 步长 '+hex(Math.abs(delta)):'测点 '+codes.join(',')} 间隔 ${scan.time??scan.delay}ms 测量 ${scan.metric}${best} [配置 ${id}]`;
+  singleScanSources.set(id,{raw,text,scoped,scan,col,name,codes});
+  return text;
+ }
+ function compileSingleScan(line){
+  const text=line.trim();
+  if(!/^扫描(?:\s|$)/.test(text))return line;
+  const match=/^扫描\s+(\S+)\s+(?:([\dA-F]{1,2})\s*→\s*([\dA-F]{1,2})\s+步长\s+([\dA-F]{1,2})|测点\s+([\dA-F]{1,2}(?:\s*,\s*[\dA-F]{1,2})*))\s+间隔\s+(\d+)\s*ms\s+测量\s+(Lv|Flicker)(?:\s+(下发最佳|恢复默认))?(?:\s+\[配置 ([\da-f]{12})\])?$/i.exec(text);
+  if(!match)throw Error('单参数扫描格式无效。');
+  const [,name,start,end,step,list,time,metricWord,writeback,id]=match;
+  const metric=metricWord.toLowerCase()==='lv'?'Lv':'Flicker',best=writeback==='下发最佳';
+  const amount=parseInt(step,16),first=parseInt(start,16),last=parseInt(end,16);
+  if(!list&&!amount)throw Error('扫描步长必须大于 0。');
+  if(!id){
+   if(list||!/^(VCOM|VGH|VGL|CKV|CKH)$/i.test(name)||Number(time)>32767||
+      (name.toUpperCase()==='VCOM')!==(metric==='Flicker')||(writeback&&metric!=='Flicker'))
+    throw Error('此扫描需要原有配置，请从当前工作台的单参数扫描复制。');
+   return [name,start,end,step].map(value=>value.toUpperCase()).concat(Number(time),name.toUpperCase()==='VCOM'?[String(best)]:[]).join(' ');
+  }
+  const entry=singleScanSources.get(id.toLowerCase());
+  if(!entry||entry.name.toUpperCase()!==name.toUpperCase())throw Error('找不到此扫描的原配置，请在当前工作台重新复制该行。');
+  if(text===entry.text)return entry.raw;
+  if(Number(time)>1000000||(writeback&&(metric!=='Flicker'||!/^VCOM(?:\/|$)/i.test(name))))
+   throw Error('检查扫描间隔和测量设置。');
+  const codes=list?list.split(/\s*,\s*/).map(code=>hex(parseInt(code,16))):Array.from(
+   {length:1+Math.floor(Math.abs(last-first)/amount)},(_,i)=>hex(first+i*Math.sign(last-first)*amount));
+  if(codes.length>4096)throw Error('扫描最多支持 4096 个测点。');
+  const {scoped,col,scan}=entry;
+  if(!scoped){
+   if(best)throw Error('此旧版组合扫描无法下发最佳值。');
+   const tokens=entry.raw.split(/\s+/);
+   tokens[1]=String(Number(time));tokens[2]=metric;tokens[5]=codes.join(';');
+   return tokens.join(' ');
+  }
+  const {time:oldTime,metric:oldMetric,...data}=scoped;
+  const changed=codes.join(',')!==entry.codes.join(',');
+  if(changed){
+   const fixed=scoped.values.map(row=>row.slice(0,col*2)+row.slice(col*2+2));
+   if(fixed.some(value=>value!==fixed[0]))throw Error('该扫描还有随测点变化的固定参数，请在步骤表中修改测点。');
+   const base=scoped.values[0];
+   data.values=codes.map(code=>base.slice(0,col*2)+code+base.slice(col*2+2));
+   const settings=data.settings;
+   if(settings?.axes){
+    const axes=settings.axes.map(axis=>axis.selected&&!axis.gray?{...axis,kind:'扫描',start:codes[0],end:codes.at(-1),step:hex(amount||1)}:axis);
+    const columns=axes.filter(axis=>axis.selected&&!axis.gray);
+    data.settings={...settings,axes,mode:'分段扫描',segments:[{axes,mode:'指定组合',combinations:codes.map(code=>columns.map(()=>code).join(' ')).join('\n')}]};
+   }
+  }
+  data.applyBest=best;
+  return 'ScopedScan '+Number(time)+' '+metric+' '+encode(data);
+ }
  function projectSource(name, source) {
   if(parse(source).blocks.length)return source;
   const lines=source.trim().split(/\r?\n/);
@@ -242,5 +316,5 @@ window.ElecCode = (() => {
   return source.split('\n').filter(line=>line.trim()!==draftMarker).join('\n');
  }
  return {parse,sourceHighlight,projectSource,definitions,validate,renderLine,scanStep,readStep,readLegacyScan,singleScanCodeRange,pointData,isScoped,legacy,hex,
-  codeSkeleton,isDraftCode,completeDraftCode,draftStep,bindDraftStep};
+  codeSkeleton,isDraftCode,completeDraftCode,draftStep,bindDraftStep,showSingleScan,compileSingleScan};
 })();

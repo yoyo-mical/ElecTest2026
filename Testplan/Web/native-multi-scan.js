@@ -307,6 +307,7 @@
   renderRichText([{text:loadedRecipe}]);recipeDirty=true;
   updateProjectButtons();renderRecipe();
   if(document.querySelector('#text-mode').getAttribute('aria-pressed')!=='true')window.ElecNormalizeRecipe();
+  else window.ElecShowReadableSingleScans();
   loadedRecipe=recipeText();
   const scanLine=loadedRecipe.split('\n').findIndex(line=>ElecCode.readLegacyScan(line));
   if(scanLine>=0){selectedLine=scanLine;renderRecipe();}
@@ -423,6 +424,13 @@
   for(let i=0;i<lines.length;i++){
    const start=offset,line=lines[i].trim();
    offset+=lines[i].length+1;
+   let single;
+   try{single=ElecCode.compileSingleScan(line);}
+   catch(error){throw Error('第 '+(i+1)+' 行：'+error.message);}
+   if(single!==line){
+    changes.push({start,end:offset-1,text:single,line:i,count:1});
+    continue;
+   }
    const named=line.match(/^Pattern (纯色灰|三分之一黑框|三分之一白框) (纯色灰阶|背景灰阶)=(\d+)$/);
    if(named){
     if(patterns[named[1]]!==named[2])throw Error('第 '+(i+1)+' 行图案参数不匹配。');
@@ -477,6 +485,21 @@
   renderRichText(compiled.runs);recipeDirty=true;
   rawSelection={selectionStart:recipeText().split('\n').slice(0,selectedLine).reduce((sum,line)=>sum+line.length+1,0),selectionLength:0};
  };
+ window.ElecShowReadableSingleScans=()=>{
+  const runs=recipeRuns(),lines=runs.map(run=>run.text).join('').split('\n'),changes=[];
+  let start=0;
+  for(const line of lines){
+   const text=ElecCode.showSingleScan(line);
+   if(text!==line)changes.push({start,end:start+line.length,text});
+   start+=line.length+1;
+  }
+  if(changes.length){
+   const dirty=recipeDirty;
+   renderRichText(replaceRecipeRanges(runs,changes));
+   recipeDirty=dirty;
+  }
+ };
+ document.querySelector('#text-mode').addEventListener('click',window.ElecShowReadableSingleScans);
  const deleteStep=document.querySelector('#recipe [data-action=delete-row]');
  deleteStep.setAttribute('aria-label','删除选中步骤');
  deleteStep.title='删除选中步骤';
