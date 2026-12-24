@@ -6,11 +6,14 @@
  let catalog={},modules={},sequenceRunning=false,sequenceStopped=false,projectBusy=false;
  const catalogKey='electest.recipe.catalog.v1';
  let configRevision='';
+ let productCommandRows=Object.create(null);
+ const emptyProjectCommands=[];
+ window.ElecProjectCommands=(name=product.value)=>productCommandRows[name]??emptyProjectCommands;
  const product=document.createElement('select');
  product.setAttribute('aria-label','产品项目');
  function listProducts(selected='',selectFirst=false){
   const names=Object.keys(catalog);
-  product.replaceChildren(new Option('临时项目',''),...names.map(name=>new Option(name)));
+  product.replaceChildren(...names.map(name=>new Option(name)));
   product.value=Object.hasOwn(catalog,selected)?selected:selectFirst?(names[0]||''):'';
  }
  listProducts();
@@ -34,7 +37,7 @@
   return {host,button,menu,close};
  }
  const top=document.createElement('div');top.className='lab-product';
- const picker=dropdown('临时项目'),search=document.createElement('input'),matches=document.createElement('div');
+ const picker=dropdown('选择产品项目'),search=document.createElement('input'),matches=document.createElement('div');
  picker.button.id='product-picker';search.type='search';search.placeholder='搜索产品名称';
  search.setAttribute('aria-label','搜索产品名称');picker.menu.classList.add('product-search-menu');
  picker.menu.append(search,matches);product.hidden=true;top.append(product,picker.host);
@@ -88,13 +91,13 @@
    }).join('\n');
    entries[name][key]={refs,script,recipe:resolvedRecipe};
   }
-  return {entries,parts};
+  return {entries,parts,commands:Object.fromEntries(products.filter(row=>row[1]).map(([name,value])=>[name,ElecUartCommands.readRows(value)]))};
  }
  function decode(raw){
   const incoming=JSON.parse(raw);
-  let entries,parts={};
-  if(incoming?.version===1&&Array.isArray(incoming.tables)&&incoming.tables.length===3&&incoming.tables.every((t,i)=>Array.isArray(t)&&t.every(row=>Array.isArray(row)&&(row.length===(i?4:1)||i===1&&row.length===5)&&row.every(v=>typeof v==="string")))){
-   ({entries,parts}=readTables(incoming.tables));
+  let entries,parts={},commands={};
+  if(incoming?.version===1&&Array.isArray(incoming.tables)&&incoming.tables.length===3&&incoming.tables.every((t,i)=>Array.isArray(t)&&t.every(row=>Array.isArray(row)&&(row.length===(i?4:1)||i===0&&row.length===2||i===1&&row.length===5)&&row.every(v=>typeof v==="string")))){
+   ({entries,parts,commands}=readTables(incoming.tables));
   }else if(incoming.version===undefined&&incoming.products&&typeof incoming.products==="object"&&!Array.isArray(incoming.products)&&Object.keys(incoming.products).length){
    entries=Object.create(null);parts=Object.create(null);
    for(const [name,tests] of Object.entries(incoming.products||{})){
@@ -115,12 +118,12 @@
    }
   }
   else throw Error('非项目 Code / Recipe 配置文件，无法打开或合并。');
-  return {entries,parts};
+  return {entries,parts,commands};
  }
- function serialize(entries=catalog,parts=modules){
+ function serialize(entries=catalog,parts=modules,commands=productCommandRows){
   const tables=[[],[],[]];
   for(const name of Object.keys(entries)){
-   tables[0].push([name]);
+   tables[0].push(commands[name]?.length?[name,JSON.stringify(commands[name])]:[name]);
    for(const [key,item] of Object.entries(parts[name]||{}))tables[1].push(item.metadata?[name,key,item.hex,item.body,item.metadata]:[name,key,item.hex,item.body]);
    for(const [key,item] of Object.entries(entries[name]))tables[2].push([name,key,(item.refs||[]).join('; '),item.recipe]);
   }
@@ -128,7 +131,7 @@
  }
  let configPath='';
  function applyTables(tables,selected){
-  const parsed=readTables(tables);catalog=parsed.entries;modules=parsed.parts;
+  const parsed=readTables(tables);catalog=parsed.entries;modules=parsed.parts;productCommandRows=Object.assign(Object.create(null),parsed.commands);
   listProducts(selected,false);loadTests();
  }
  async function persist(tables){
@@ -148,7 +151,7 @@
    if(!quiet&&!await allowReplacement())return;
    if(reply.path)await native('project.activate',{path:reply.path});
    configPath=reply.path||'project-config.json';configRevision=reply.projectJson||'';
-   catalog=parsed.entries;modules=parsed.parts;
+   catalog=parsed.entries;modules=parsed.parts;productCommandRows=Object.assign(Object.create(null),parsed.commands);
    try{const old=JSON.parse(localStorage.getItem(catalogKey));if(old?.revision===configRevision&&old.catalog)catalog=old.catalog;}catch{}
    listProducts(product.value,true);loadTests();notify('已加载 '+configPath);return true;
   }catch(e){if(fromEditor)throw e;notify('项目加载失败：'+e.message);}
@@ -161,7 +164,12 @@
     if(await loadProject(false,'project.pick',true))return {tables:serialize(),selected:product.value,path:configPath};
    },
    combine:rows=>combinedCode(Object.fromEntries(rows.map(row=>[row[1],{body:row[3]}])),rows.map(row=>row[1])),
-   decode:raw=>{const data=decode(raw);return serialize(data.entries,data.parts);},
+   decode:raw=>{const data=decode(raw);return serialize(data.entries,data.parts,data.commands);},
+   saveCommands:async tables=>{
+    await persist(tables);
+    productCommandRows=Object.assign(Object.create(null),readTables(tables).commands);
+    dispatchEvent(new Event("electest:uart-commands"));
+   },
    save:async(tables,selected)=>{
     if(!await allowReplacement())throw Error('已取消替换工作台编辑内容。');
     await persist(tables);
@@ -257,7 +265,8 @@
  };
  function updateProjectButtons(){
   const locked=!!state?.busy||sequenceRunning||projectBusy;
-  const productName=product.value||'临时项目';
+  dispatchEvent(new Event('electest:uart-commands'));
+  const productName=product.value||'选择产品项目';
   if(picker.button.textContent!==productName){
    picker.button.textContent=productName;
    picker.button.title=product.value;
@@ -412,7 +421,7 @@
    }
   }
   let cursor=0;
-  for(const change of changes){copy(cursor,change.start);result.push({text:change.text});cursor=change.end;}
+  for(const change of changes){copy(cursor,change.start);result.push(...(change.runs??[{text:change.text}]));cursor=change.end;}
   copy(cursor,Infinity);
   return result;
 
@@ -537,6 +546,148 @@
   catch(e){event.stopImmediatePropagation();notify(e.message);}
  },true);
  const steps=document.querySelector('#recipe-rows');
+ const stepMenu=document.createElement('div');
+ stepMenu.className='project-dropdown-menu';
+ stepMenu.setAttribute('aria-label','Recipe 步骤操作');
+ stepMenu.hidden=true;
+ document.getElementById('app').append(stepMenu);
+ let menuRecipe,menuLine;
+ function closeStepMenu(){stepMenu.hidden=true;}
+ let copiedStep=null;
+ const jumpReference=line=>/^(\s*Goto[ \t]+)(\d+)(?=[ \t])/i.exec(line);
+ function updateClipboardButtons(){
+  const locked=state?.busy||state?.runningRecipe;
+  copyStep.disabled=!!locked||!recipeText().split('\n')[selectedLine]?.trim();
+  insertStep.disabled=!!locked||!copiedStep;
+ }
+ const copyStep=actionButton(stepMenu,'复制步骤',()=>{
+  if(copyStep.disabled)return;
+  closeStepMenu();
+  steps.rows[selectedLine]?.focus({preventScroll:true});
+  const source=recipeText(),lines=source.split('\n'),line=lines[selectedLine];
+  const start=lines.slice(0,selectedLine).reduce((offset,value)=>offset+value.length+1,0);
+  const runs=replaceRecipeRanges(recipeRuns(),[
+   {start:0,end:start,runs:[]},{start:start+line.length,end:source.length,runs:[]}
+  ]);
+  copiedStep={line,runs,source};
+  updateClipboardButtons();
+  notify('已复制第 '+(selectedLine+1)+' 步。');
+ });
+ const insertStep=actionButton(stepMenu,'插入已复制步骤',()=>{
+  if(insertStep.disabled)return;
+  closeStepMenu();
+  steps.rows[selectedLine]?.focus({preventScroll:true});
+  const source=recipeText(),lines=source?source.split('\n'):[];
+  const index=Math.min(Math.max(0,selectedLine+1),lines.length);
+  const copiedJump=jumpReference(copiedStep.line);
+  const copiedRuns=copiedStep.runs;
+  if(copiedJump){
+   const target=Number(copiedJump[2]);
+   if(source!==copiedStep.source||target<1||target>index||!lines[target-1]?.trim()){
+    notify('无法保留复制的 Goto 跳转目标，请在目标步骤下方插入，或重新复制。');
+    return;
+   }
+  }
+  const changes=[];
+  let offset=0;
+  lines.forEach((line,i)=>{
+   if(i===index)changes.push({start:offset,end:offset,runs:[...copiedRuns,{text:'\n'}]});
+   const jump=jumpReference(line);
+   if(jump&&Number(jump[2])>index)
+    changes.push({start:offset+jump[1].length,end:offset+jump[0].length,text:String(Number(jump[2])+1)});
+   offset+=line.length+1;
+  });
+  if(index===lines.length)changes.push({start:source.length,end:source.length,
+   runs:[...(source?[{text:'\n'}]:[]),...copiedRuns]});
+  renderRichText(replaceRecipeRanges(recipeRuns(),changes));
+  if(copiedJump)copiedStep.source=recipeText();
+  recipeDirty=true;
+  selectedLine=index;
+  rawSelection={selectionStart:recipeText().split('\n').slice(0,index).reduce((sum,line)=>sum+line.length+1,0),selectionLength:0};
+  renderRecipe();
+  steps.rows[index]?.focus({preventScroll:true});
+  steps.rows[index]?.scrollIntoView({block:'nearest'});
+  notify('已插入第 '+(index+1)+' 步。');
+ });
+ insertStep.title='将已复制的步骤插入选中行下方';
+ steps.addEventListener('contextmenu',event=>{
+  const row=event.target.closest('tr');
+  if(row?.parentElement!==steps)return;
+  event.preventDefault();
+  if(state?.busy||state?.runningRecipe)return;
+  row.click();
+  updateClipboardButtons();
+  menuRecipe=recipeText();
+  menuLine=selectedLine;
+  stepMenu.hidden=false;
+  stepMenu.style.left=Math.max(0,Math.min(event.clientX,innerWidth-stepMenu.offsetWidth))+'px';
+  stepMenu.style.top=Math.max(0,Math.min(event.clientY,innerHeight-stepMenu.offsetHeight))+'px';
+  stepMenu.querySelector('button:not(:disabled)')?.focus({preventScroll:true});
+ });
+ document.addEventListener('pointerdown',event=>{if(!stepMenu.contains(event.target))closeStepMenu();});
+ document.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&!stepMenu.hidden){
+   closeStepMenu();
+   steps.rows[selectedLine]?.focus({preventScroll:true});
+  }
+ });
+ addEventListener('resize',closeStepMenu);
+
+
+ steps.addEventListener('dblclick',event=>{
+  const row=event.target.closest('tr');
+  if(row?.parentElement!==steps||state?.busy||state?.runningRecipe)return;
+  const original=recipeText(),lines=original.split('\n'),index=row.sectionRowIndex;
+  const line=lines[index]?.trim();
+  if(!line)return;
+  const start=lines.slice(0,index).reduce((offset,value)=>offset+value.length+1,0);
+  function apply(text){
+   if(state?.busy||state?.runningRecipe||recipeText()!==original){
+    notify('配方已变更或正在运行，请关闭编辑窗口后重试。');
+    return false;
+   }
+   renderRichText(replaceRecipeRanges(recipeRuns(),[{start,end:start+lines[index].length,text}]));
+   recipeDirty=true;
+   selectedLine=index;
+   rawSelection={selectionStart:start,selectionLength:0};
+   renderRecipe();
+   return true;
+  }
+  const scoped=ElecCode.readStep(line);
+  const serial=ElecCode.readSerialDownload(line);
+  if(serial||scoped?.settings?.script){
+   window.openVariableScan({kind:serial||scoped.metric==='-'?'send':scoped.settings.kind||'multi',
+    saved:scoped,serialHex:serial?.hex,serialTime:serial?.time,script:scoped?.settings?.script??$('#editor').value,definitions:scoped?.settings?.definitions,
+    timeUnit:recipeDisplayTimeUnit,save:apply});
+   return;
+  }
+  const type=line.split(/\s+/)[0];
+  const dialog=document.createElement('dialog');
+  dialog.className='project-editor pe-discard-dialog recipe-step-dialog';
+  dialog.setAttribute('aria-label','编辑第 '+(index+1)+' 步');
+  dialog.innerHTML='<form method="dialog"><h3></h3><div class="recipe-step-fields"></div><p role="status"></p><footer><button>取消</button></footer></form>';
+  dialog.querySelector('h3').textContent=dialog.getAttribute('aria-label');
+  const fields=dialog.querySelector('.recipe-step-fields');
+  const note=text=>{dialog.querySelector('[role=status]').textContent=text;};
+  const commit=text=>{if(apply(text))dialog.close();};
+  if(['Pattern','DownLoad','Read','Save','Goto','Lv','Flicker','DelayMs','Delay','Position','CKH','CKV','VGH','VGL','VCOM','Gamma'].includes(type)){
+   renderRecipeStepFields({fields,type,lines,index,before:index,describeStep:value=>[value.trim().split(/\s+/)[0]],
+    timeFactor:()=>recipeDisplayTimeUnit==='s'?1000:1,
+    updateTimeField:(control,ms)=>updateRecipeStepTimeField(control,ms,recipeDisplayTimeUnit),note,applyStep:commit});
+   if(!fields.querySelector('button'))dialog.querySelector('footer button').textContent='关闭';
+  }else{
+   const label=document.createElement('label'),input=document.createElement('input');
+   input.value=line;label.append('步骤原文',input);fields.append(label);
+   const save=document.createElement('button');
+   save.type='button';save.className='primary';save.textContent='应用到当前步骤';
+   save.onclick=()=>{if(input.value.trim())commit(input.value.trim());else note('请输入步骤原文。');};
+   fields.append(save);
+  }
+  for(const button of fields.querySelectorAll('button'))button.type='button';
+  dialog.onclose=()=>{dialog.remove();steps.rows[index]?.focus({preventScroll:true});};
+  document.body.append(dialog);dialog.showModal();
+ });
+
  let previewIndex=-1,previewText=null,activePoint=0;
  function previewPoints(){
   const running=state?.runningRecipe&&Number.isInteger(state.currentLine)&&state.currentLine>=0;
@@ -566,14 +717,16 @@
   activePoint=point;
  }
  const render=renderRecipe;renderRecipe=function(){
-  render();const lines=recipeText().split('\n');
+  const source=recipeText();
+  if(!stepMenu.hidden&&(state?.busy||state?.runningRecipe||source!==menuRecipe||selectedLine!==menuLine))closeStepMenu();
+  render();const lines=source.split('\n');
   const defaultVcomSummary=' · 恢复 Panel 默认 Vcom（未设则保留末点）';
   [...steps.rows].forEach((row,i)=>{
    const scoped=ElecCode.readStep(lines[i]);
    if(scoped&&Array.isArray(scoped.modules)&&Array.isArray(scoped.values)){
     const single=ElecCode.singleScanSummary(scoped);
     row.cells[1].textContent=single?single.name+' 单参数扫描':scoped.metric==='-'?'下发 Code':'参数扫描';
-    row.cells[2].textContent=single?.range??scoped.modules.join(' + ');
+    row.cells[2].textContent=scoped.metric==='-'&&!scoped.needsCode?ElecCode.downloadSummary(scoped):single?.range??scoped.modules.join(' + ');
     row.cells[3].textContent=single?.spacing??(scoped.metric==='-'?'一次':scoped.values.length+' 点');
     row.cells[5].textContent=displayRecipeTime(scoped.time)+(scoped.metric==='-'?'':' · '+scoped.metric);
     if(scoped.applyBest){
@@ -581,6 +734,20 @@
      row.cells[5].textContent+=count>1?' · 下发 Flicker 最佳整组参数':' · 下发最佳 Vcom';
     }else if(scoped.metric==='Flicker'&&scoped.labels?.some(label=>/^VCOM\//i.test(label)))
      row.cells[5].textContent+=defaultVcomSummary;
+    return;
+   }
+   const raw=ElecCode.readSerialDownload(lines[i]);
+   if(raw){
+    row.cells[1].textContent='下发 Code';
+    row.cells[2].textContent=ElecCode.serialDownloadSummary(raw.hex);
+    row.cells[3].textContent='一次';
+    row.cells[5].textContent=displayRecipeTime(raw.time);
+    return;
+   }
+   const serial=/^DownLoad[ \t]+(.+)$/i.exec(lines[i].trim());
+   if(serial){
+    row.cells[1].textContent='下发 Code';
+    row.cells[2].textContent=ElecCode.serialDownloadSummary(serial[1]);
     return;
    }
    const scan=ElecCode.readLegacyScan(lines[i]);

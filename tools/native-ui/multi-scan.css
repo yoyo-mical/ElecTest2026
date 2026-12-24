@@ -183,7 +183,7 @@
 /* Multi-variable configuration shares the application's theme. */
 .variable-scan{width:96vw;max-width:1800px;height:92vh;max-height:none;padding:0;color:var(--theme-text);background:var(--theme-surface);border:1px solid var(--theme-border);border-radius:10px;overflow:hidden}
 .variable-scan[open]{display:flex;flex-direction:column}.variable-scan::backdrop{background:#0008}
-.variable-scan header,.variable-scan footer,.vs-tools,.vs-heading{display:flex;align-items:center;gap:16px;padding:14px 18px;border-bottom:1px solid var(--theme-border)}
+.variable-scan header,.variable-scan footer,.vs-tools,.vs-heading{display:flex;align-items:center;gap:12px;padding:7px 16px;border-bottom:1px solid var(--theme-border)}
 .variable-scan header strong{font-size:22px}.vs-project{flex:1;color:var(--theme-muted)}
 .variable-scan button,.variable-scan input,.variable-scan select,.variable-scan textarea{font:inherit;color:var(--theme-text);background:var(--theme-chrome);border:1px solid var(--theme-border);border-radius:5px;padding:7px 9px;min-width:0}
 .variable-scan button{cursor:pointer;white-space:nowrap}.variable-scan button:hover{background:var(--theme-tint)}.variable-scan .primary{background:var(--theme-accent);color:white}.variable-scan input[type=checkbox]{accent-color:var(--theme-accent);width:17px;height:17px}.variable-scan input:disabled{opacity:.35}
@@ -205,7 +205,20 @@
 .variable-scan #vs-points tbody tr{cursor:pointer}.variable-scan #vs-points tbody tr[aria-selected=true]{background:var(--vs-selection)}
 .variable-scan #vs-points tbody tr[aria-selected=true] td{color:#fff}
 .variable-scan button:focus-visible,.variable-scan input:focus-visible,.variable-scan select:focus-visible,.variable-scan #vs-points tr:focus-visible{outline:2px solid var(--vs-action);outline-offset:2px}
-.variable-scan #vs-maximize{font-size:20px;line-height:1;width:38px;height:38px}
+.variable-scan #vs-maximize {
+ position:relative;display:grid;place-items:center;
+ width:32px;height:32px;padding:0;flex:none;
+}
+.variable-scan #vs-maximize::before,
+.variable-scan.vs-maximized #vs-maximize::after {
+ content:"";width:13px;height:11px;box-sizing:border-box;
+ border:1.5px solid currentColor;border-radius:2px;
+}
+.variable-scan.vs-maximized #vs-maximize::before {transform:translate(2px,-2px)}
+.variable-scan.vs-maximized #vs-maximize::after {
+ position:absolute;transform:translate(-2px,2px);background:var(--theme-chrome);
+}
+.variable-scan.vs-maximized #vs-maximize:hover::after {background:var(--theme-tint)}
 .variable-scan #vs-params{overflow:auto}.variable-scan #vs-params table{min-width:610px}
 .variable-scan select{height:40px;min-height:40px;line-height:normal;padding:4px 26px 4px 9px}.variable-scan table th{font-size:14px;white-space:normal;line-height:1.4}.variable-scan #vs-points table{table-layout:fixed}.variable-scan #vs-points th{min-width:0;overflow-wrap:anywhere}.variable-scan #vs-points td{white-space:normal}
 .variable-scan #vs-points th{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}
@@ -810,4 +823,16 @@
  #code .script-source-ink {display:none}
  #code .script-source-stack #editor {color:CanvasText}
  .script-parameter-token {background:Mark;color:MarkText}
+}
+
+.recipe-step-fields {display:grid;gap:10px;margin:12px 0}
+.recipe-step-fields label {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.recipe-step-fields :is(input:not([type=checkbox]),select) {width:60%;min-width:0}
+.recipe-step-dialog form {min-width:min(360px,65vw)}
+
+.variable-scan .vs-serial-hex:not([hidden]) {display:grid;gap:8px}
+.variable-scan .vs-serial-hex textarea {
+ width:100%;box-sizing:border-box;padding:10px;resize:vertical;
+ background:var(--theme-workspace);color:var(--theme-text);border:1px solid var(--theme-border);
+ border-radius:6px;font-family:"Cascadia Mono",Consolas,monospace;
 }

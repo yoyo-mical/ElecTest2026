@@ -465,7 +465,7 @@ namespace Testplan
         internal static Action<string> WebMeasurementStarting,WebMeasurementFinished;
         private void controlCodeRun(string str) {
             string test=str.Trim();bool measurement=new[]{"VCOM","VGH","VGL","CKV","CKH","Gamma","Lv","Flicker","MultiScan"}.Contains(test)||(test=="ScopedScan"&&arrstr.Length>2&&arrstr[2]!="-");
-            if(!measurement&&new[]{"Save","Read","DownLoad","Pattern","Position"}.Contains(test)&&WebMeasurementFinished!=null)WebMeasurementFinished(test);
+            if(!measurement&&new[]{"Save","Read","DownLoad","SerialHex","Pattern","Position"}.Contains(test)&&WebMeasurementFinished!=null)WebMeasurementFinished(test);
             if(measurement&&WebMeasurementStarting!=null)WebMeasurementStarting(test);
             try { controlCodeRunCore(str); }
             finally { if(measurement&&WebMeasurementFinished!=null)WebMeasurementFinished(test); }
@@ -679,6 +679,16 @@ namespace Testplan
                         }
                         break;
                     }
+                case " SerialHex":
+                    {
+                        uint delay;
+                        if (arrstr.Length != 3 || !uint.TryParse(arrstr[1], out delay) || delay > 1000000)
+                            throw new InvalidOperationException("串口 HEX 等待时间无效。");
+                        UART.WebWriteBytes(SerialPayload.Parse(arrstr[2], "HEX", "none"));
+                        if (delay > 0) TimeDelay(delay);
+                        break;
+                    }
+
                 case " DownLoad":
                     {
                         string content = arrstr.Length > 1 ? string.Concat(arrstr.Skip(1)).Trim() : textBox3.Text;

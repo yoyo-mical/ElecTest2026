@@ -1,7 +1,7 @@
 'use strict';
 window.openVariableScan=function(api){
  const d=document.createElement('dialog');d.className='variable-scan';
- d.innerHTML=`<header><strong>参数扫描</strong><span class="vs-project"></span><button id="vs-maximize" aria-label="最大化" title="最大化">□</button><button data-close aria-label="关闭参数扫描">关闭</button></header>
+ d.innerHTML=`<header><strong>参数扫描</strong><span class="vs-project"></span><button id="vs-maximize" aria-label="最大化" title="最大化"></button><button data-close aria-label="关闭参数扫描">关闭</button></header>
  <div class="vs-tools"><label>测量 <select id="vs-metric"><option value="Lv">亮度 Lv</option><option>Flicker</option></select></label><label><span id="vs-time-label">Step Time</span> <input id="vs-time" type="number" min="0" max="1000000" value="300"></label><label hidden><input type="checkbox" id="vs-apply-best">扫描后下发最佳Vcom</label></div>
  <div class="vs-columns"><aside><h3>选择参数</h3><input id="vs-search" placeholder="搜索 Code / 变量" aria-label="搜索 Code / 变量"><div id="vs-tree"></div><h3>图案参数</h3><select id="vs-pattern"><option>纯色灰</option><option>三分之一黑框</option><option>三分之一白框</option></select><label class="vs-gray"><input type="checkbox" id="vs-gray">图案灰阶（DEC）</label></aside>
  <section><div class="vs-heading"><h3>参数设置</h3><button id="vs-code">查看 Code</button></div><div id="vs-params"></div><button type="button" id="vs-add-segment" hidden>＋ 添加参数表</button><details id="vs-source"><summary>Code 原文（只读）</summary><div class="script-module-columns"></div></details></section>
@@ -118,7 +118,8 @@ window.openVariableScan=function(api){
    if(preferred&&block?.axes.some(a=>a.name===preferred))select.value=preferred;
    $('#vs-single-label').hidden=sendOnly||select.options.length<2;
    axes.forEach(a=>a.selected=!sendOnly&&a.block===chosenModule&&a.name===select.value);
-   params();clear();
+   params();
+   if(!sendOnly)clear();
   }
   $('#vs-module').onchange=()=>switchModule();
   $('#vs-single-param').onchange=()=>switchModule($('#vs-single-param').value);
@@ -127,7 +128,46 @@ window.openVariableScan=function(api){
  }
  const gray={block:'图案',name:'灰阶',gray:true,selected:false,kind:'扫描',start:'64',end:'128',step:'32'};axes.push(gray);
  if(saved?.axes?.some(a=>a.gray))Object.assign(gray,saved.axes.find(a=>a.gray));
- if(sendOnly){$('#vs-generate').hidden=true;$('#vs-points').parentElement.hidden=true;d.classList.add('vs-send');}
+ let sendType,serialHex;
+ if(sendOnly){
+  $('#vs-generate').hidden=true;
+  $('#vs-points').parentElement.hidden=true;
+  d.classList.add('vs-send');
+  const format=document.createElement('label');
+  format.innerHTML='Code 类型 <select aria-label="Code 类型"><option value="project">项目 Code</option><option value="serial">串口 HEX</option></select>';
+  $('.vs-tools').prepend(format);
+  sendType=format.querySelector('select');
+  const field=document.createElement('label');
+  field.className='vs-serial-hex';
+  field.innerHTML='串口发送内容（HEX）<textarea rows="5" spellcheck="false" aria-label="串口发送内容（HEX）" placeholder="AA 01 …"></textarea>';
+  $('#vs-params').after(field);
+  serialHex=field.querySelector('textarea');
+  const presets=document.createElement('select');
+  presets.setAttribute('aria-label','选择常用指令');
+  presets.append(new Option('手动填写 HEX',''));
+  for(const [name,commands] of [['固定常用指令',ElecUartCommands.fixed()],['项目常用指令',api.projectCommands??window.ElecProjectCommands?.(api.product)??[]]]){
+   const group=document.createElement('optgroup');group.label=name;
+   group.append(...commands.filter(row=>row[2]).map(([code,description,frame])=>new Option([code,description].filter(Boolean).join(' · '),frame)));
+   presets.append(group);
+  }
+  presets.onchange=()=>{if(presets.value)serialHex.value=presets.value;};
+  serialHex.oninput=()=>{presets.value='';};
+  field.insertBefore(presets,serialHex);
+  serialHex.value=ElecCode.serialDownloadSummary(api.serialHex??'');
+  sendType.value=api.serialHex!=null||!chosenModule?'serial':'project';
+  const label=$('#vs-time-label');
+  timeInput.value=(api.serialTime??api.saved?.time??300)/timeFactor;
+  function showSendType(){
+   const raw=sendType.value==='serial';
+   field.hidden=!raw;
+   label.textContent=raw?'发送后等待 · '+unit:timeLabel;
+   timeInput.setAttribute('aria-label',label.textContent);
+   for(const control of [$('#vs-module').parentElement,$('#vs-params'),$('#vs-code'),$('#vs-source')])control.hidden=raw;
+   $('#vs-status').textContent=raw?'输入完整的 HEX 字节，可用空格或换行分隔。':'选择要下发的项目 Code 模块。';
+  }
+  sendType.onchange=showSendType;
+  showSendType();
+ }
  const selected=()=>axes.filter(a=>a.selected);
  axes.forEach(restoreAbsoluteRange);
  const segmented=kind==='multi';
@@ -419,14 +459,23 @@ window.openVariableScan=function(api){
   $('#vs-status').textContent='已复制 '+table.tBodies[0].rows.length+' 个测点（含表头）。';
  };
  $('#vs-generate').onclick=()=>attempt(build);
- $('#vs-save').onclick=()=>attempt(async()=>{const data=build(),time=Math.round(Number(timeInput.value)*timeFactor);if(timeInput.value===''||!timeInput.checkValidity())throw Error('请填写有效的 '+timeLabel+'，最小精度为 1 ms。');
+ $('#vs-save').onclick=()=>attempt(async()=>{
+  if(sendType?.value==='serial'){
+   const hex=serialHex.value.replace(/\s+/g,'').toUpperCase();
+   if(!/^(?:[0-9A-F]{2})+$/.test(hex))throw Error('请输入完整的 HEX 字节。');
+   if(timeInput.value===''||!timeInput.checkValidity())throw Error('请填写有效的发送后等待时间。');
+   const delay=Math.round(Number(timeInput.value)*timeFactor);
+   if(await api.save('SerialHex '+delay+' '+hex)!==false)d.close();
+   return;
+  }
+  const data=build(),time=Math.round(Number(timeInput.value)*timeFactor);if(timeInput.value===''||!timeInput.checkValidity())throw Error('请填写有效的 '+timeLabel+'，最小精度为 1 ms。');
   if(sendOnly&&!chosenModule)throw Error('请先载入并选择一个模块。');
   const options={...data,time,metric:sendOnly?'-':$('#vs-metric').value,pattern:$('#vs-pattern').value,
    applyBest:!applyBest.parentElement.hidden&&applyBest.checked,
    settings:{kind,script:source,definitions:api.definitions,axes,implicit,chosenModule,mode:segmented?'分段扫描':'同步步进',...(segmented?{segments:segments.map(segment=>({...segment,axes:segmentRows(segment)}))}:{}),pattern:$('#vs-pattern').value}};
   if(await api.save(ElecCode.scanStep(options,parsed,implicit,sendOnly?[chosenModule]:[]))!==false)d.close();
  });
- const maximize=()=>{const full=d.classList.toggle('vs-maximized');$('#vs-maximize').textContent=full?'❐':'□';$('#vs-maximize').setAttribute('aria-label',full?'还原':'最大化');$('#vs-maximize').title=full?'还原':'最大化';};$('#vs-maximize').onclick=maximize;d.querySelector('header').ondblclick=e=>{if(!e.target.closest('button'))maximize();};
+ const maximize=()=>{const full=d.classList.toggle('vs-maximized');$('#vs-maximize').setAttribute('aria-label',full?'还原':'最大化');$('#vs-maximize').title=full?'还原':'最大化';};$('#vs-maximize').onclick=maximize;d.querySelector('header').ondblclick=e=>{if(!e.target.closest('button'))maximize();};
  d.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>d.close());d.onclose=()=>d.remove();
  if(api.saved){
   timeInput.value=api.saved.time/timeFactor;
@@ -434,6 +483,6 @@ window.openVariableScan=function(api){
   if(saved)$('#vs-pattern').value=saved.pattern;
  }
  $('#vs-gray').checked=gray.selected;
- $('#vs-save').textContent=api.saved?'保存修改':'添加到配方';
+ $('#vs-save').textContent=(api.saved||api.serialHex!=null)?'保存修改':'添加到配方';
  tree();params();document.body.append(d);d.showModal();
 };

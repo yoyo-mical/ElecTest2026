@@ -129,6 +129,25 @@ window.ElecCode = (() => {
   if (JSON.stringify(data).length>250000) throw Error('扫描数据过长，请缩小测点范围。');
   return 'ScopedScan '+time+' '+metric+' '+encode(data);
  }
+ function downloadSummary(step){
+  const modules=step.modules.join(' + ');
+  const value=step.values[0];
+  const parameters=typeof value==='string'?(step.labels??[]).flatMap((label,index)=>{
+   const byte=value.slice(index*2,index*2+2);
+   return /^[0-9a-f]{2}$/i.test(byte)?[label.split('/').at(-1)+' = '+byte.toUpperCase()]:[];
+  }):[];
+  if(parameters.length===1&&parameters[0].startsWith(modules+' = '))return parameters[0];
+  const detail=parameters.length?parameters.join('，'):(step.template??[]).join(' ');
+  return [modules,detail].filter(Boolean).join(' · ');
+ }
+ function readSerialDownload(line){
+  const match=/^SerialHex[ \t]+(\d+)[ \t]+(.+)$/i.exec(line.trim());
+  return match?{time:Number(match[1]),hex:match[2]}:null;
+ }
+ function serialDownloadSummary(value){
+  const compact=value.replace(/\s+/g,'');
+  return /^(?:[0-9a-f]{2})+$/i.test(compact)?compact.toUpperCase().match(/../g).join(' '):value;
+ }
  function readStep(line) {
   const m=/^ScopedScan (\d+) (Lv|Flicker|-) ([A-Za-z0-9+/=]+)$/.exec(line||'');
   if(!m)return null;
@@ -328,6 +347,6 @@ window.ElecCode = (() => {
   if(!blocks.length&&!outside.length||!hasCommands(outside)||blocks.some(block=>!block.lines.length||!hasCommands(block.lines)))return source;
   return source.split('\n').filter(line=>line.trim()!==draftMarker).join('\n');
  }
- return {parse,sourceHighlight,projectSource,definitions,validate,renderLine,scanStep,readStep,readLegacyScan,singleScanCodeRange,singleScanSummary,pointData,isScoped,legacy,hex,
+ return {parse,sourceHighlight,projectSource,definitions,validate,renderLine,scanStep,downloadSummary,readSerialDownload,serialDownloadSummary,readStep,readLegacyScan,singleScanCodeRange,singleScanSummary,pointData,isScoped,legacy,hex,
   codeSkeleton,isDraftCode,completeDraftCode,draftStep,bindDraftStep,showSingleScan,compileSingleScan};
 })();

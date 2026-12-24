@@ -4,10 +4,27 @@
  const uart=$('#uart>.body'),log=$('#serial-log'),heading=log.previousElementSibling,receive=document.createElement('section');receive.className='serial-receive';heading.before(receive);receive.append(heading);
  const toolbar=document.createElement('div');toolbar.className='serial-receive-toolbar';toolbar.innerHTML='<div class="serial-view-modes" role="group" aria-label="接收显示格式"><button id="rx-hex" aria-pressed="false">HEX</button><button id="rx-ascii" aria-pressed="true">ASCII</button></div><span class="spacer"></span><button id="rx-copy">复制</button>';toolbar.append($('[data-action=clear-log]'));receive.append(toolbar,log);
  const stats=document.createElement('p');stats.id='rx-stats';stats.className='serial-console-info';receive.append(stats,$('#serial-ascii'));
- const send=document.createElement('section');send.className='serial-manual-send';receive.after(send);send.innerHTML='<p class="section-label">SEND / 手动发送</p>';
+ const send=document.createElement('section');send.className='serial-manual-send';receive.after(send);send.innerHTML='<div class="serial-send-heading"><p class="section-label">手动发送</p></div>';
+ const clearSend=toolbar.querySelector('[data-action=clear-log]').cloneNode(true);
+ clearSend.removeAttribute('data-action');
+ clearSend.removeAttribute('id');
+ clearSend.type='button';
+ clearSend.title='清空发送框';
+ clearSend.setAttribute('aria-label','清空发送框');
+ clearSend.onclick=()=>{
+  const input=$('#send-data');
+  input.value='';
+  input.dispatchEvent(new Event('input',{bubbles:true}));
+  input.focus();
+ };
+ send.firstElementChild.append(clearSend);
  const modes=uart.querySelector('.radio-row'),row=uart.querySelector('.send-row');send.append(modes,row);modes.querySelector('input[value="字符串"]').parentElement.lastChild.textContent='文本（ASCII）';modes.querySelector('input[value=HEX]').checked=true;
- const ending=document.createElement('label');ending.className='serial-ending';ending.innerHTML='<span>文本结尾</span><select id="send-ending"><option value="none">不追加</option><option value="cr">CR · 回车</option><option value="lf">LF · 换行</option><option value="crlf">CRLF · 回车换行</option></select>';send.append(ending);
+ const ending=document.createElement('label');ending.className='serial-ending';ending.innerHTML='<span>文本结尾</span><select id="send-ending"><option value="none">不追加</option><option value="cr">CR · 回车</option><option value="lf">LF · 换行</option><option value="crlf">CRLF · 回车换行</option></select>';row.append(ending);
  const sendStatus=document.createElement('p');sendStatus.id='serial-send-status';sendStatus.className='serial-console-info';sendStatus.textContent='发送格式独立于接收显示；HEX 不追加结尾。';send.append(sendStatus);
+ const textMode=document.createElement('button');
+ textMode.type='button';textMode.id='rx-text';textMode.textContent='文本';textMode.title='按 UTF-8 解码';
+ $('#rx-ascii').after(textMode);
+ const utf8=new TextDecoder('utf-8');
  let rxMode='ASCII',lastRx=null,rxScrollQueued=false;
  function followRx(){if(rxScrollQueued)return;rxScrollQueued=true;requestAnimationFrame(()=>{rxScrollQueued=false;log.scrollTop=log.scrollHeight;if(receive.scrollHeight>receive.clientHeight)receive.scrollTop=receive.scrollHeight;});}
  new ResizeObserver(followRx).observe(log);
@@ -16,7 +33,8 @@
  for(const radio of modes.querySelectorAll('input'))radio.onchange=()=>{ending.querySelector('select').disabled=!!state?.busy||sendMode()==='HEX';};
  row.querySelector('button').onclick=safe(async()=>{const fields={'serial.send':$('#send-data').value,'serial.sendMode':sendMode(),'serial.ending':$('#send-ending').value};const reply=await native('serial.send',{fields});applyState(reply.state);sendStatus.textContent='串口写入已完成（'+sendMode()+'）。';});
  let copyText='';
- function renderRx(){const raw=state?.serialRxHex||'';const key=rxMode+'|'+raw+'|'+state?.serialRxDropped+'|'+state?.serialRxTotal;if(key===lastRx)return;lastRx=key;const bytes=raw?raw.split(/\s+/).filter(Boolean).map(x=>parseInt(x,16)):[];copyText=rxMode==='HEX'?raw:bytes.map(v=>v===9||v===10||v===13||v>=32&&v<=126?String.fromCharCode(v):'\\x'+v.toString(16).toUpperCase().padStart(2,'0')).join('');log.textContent=copyText||'等待串口数据…';followRx();log.dataset.format=rxMode;stats.textContent='接收 '+(state?.serialRxTotal||0)+' 字节 · '+rxMode+' 显示'+(state?.serialRxDropped?' · 查看区仅保留最近 64 KiB':'');for(const mode of ['HEX','ASCII'])$('#rx-'+mode.toLowerCase()).setAttribute('aria-pressed',String(rxMode===mode));$('#rx-copy').disabled=!bytes.length;}
+ function renderRx(){const raw=state?.serialRxHex||'';const key=rxMode+'|'+raw+'|'+state?.serialRxDropped+'|'+state?.serialRxTotal;if(key===lastRx)return;lastRx=key;const bytes=raw?raw.split(/\s+/).filter(Boolean).map(x=>parseInt(x,16)):[];copyText=rxMode==='HEX'?raw:rxMode==='TEXT'?utf8.decode(Uint8Array.from(bytes)).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g,v=>'\\x'+v.charCodeAt(0).toString(16).toUpperCase().padStart(2,'0')):bytes.map(v=>v===9||v===10||v===13||v>=32&&v<=126?String.fromCharCode(v):'\\x'+v.toString(16).toUpperCase().padStart(2,'0')).join('');log.textContent=copyText||'等待串口数据…';followRx();log.dataset.format=bytes.length?rxMode:'empty';stats.textContent='接收 '+(state?.serialRxTotal||0)+' 字节 · '+(rxMode==='TEXT'?'UTF-8 文本':rxMode)+' 显示'+(state?.serialRxDropped?' · 查看区仅保留最近 64 KiB':'');for(const mode of ['HEX','ASCII','TEXT'])$('#rx-'+mode.toLowerCase()).setAttribute('aria-pressed',String(rxMode===mode));$('#rx-copy').disabled=!bytes.length;}
+ textMode.onclick=()=>{rxMode='TEXT';renderRx();};
  $('#rx-hex').onclick=()=>{rxMode='HEX';renderRx();};$('#rx-ascii').onclick=()=>{rxMode='ASCII';renderRx();};$('#rx-copy').onclick=safe(()=>native('clipboard.copy',{text:copyText}));
  $('#ascii-from-log').onclick=()=>{$('#ascii-source').value=state?.serialRxHex||'';$('#ascii-source').dispatchEvent(new Event('input',{bubbles:true}));};
  // Keep operations in their owning panels.

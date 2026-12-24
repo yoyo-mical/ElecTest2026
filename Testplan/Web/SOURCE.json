@@ -27,6 +27,8 @@
     "serial-input.js",
     "native-serial-send-editor.js",
     "native-uart-tools.js",
+    "uart-command-data.js",
+    "uart-command-reference.js",
     "serial-journal-store.js",
     "native-serial-journal.js",
     "code-parameters.js",

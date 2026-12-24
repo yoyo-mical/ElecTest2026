@@ -173,7 +173,13 @@ html,body{height:100%;overflow:hidden}.stage{padding:0;width:100%;height:100%;ov
  --glass-action:linear-gradient(160deg,#1670bf,#094e98);
  accent-color:var(--theme-accent);
 }
-:root[data-theme="glass"] #app {background:var(--glass-field);color:var(--theme-text)}
+:root[data-theme="glass"] #app {
+ background:radial-gradient(ellipse 65% 90% at 8% 18%,#82c7ff,transparent 73%),
+  radial-gradient(ellipse 51% 81% at 92% 12%,#ffd5ba,transparent 76%),
+  radial-gradient(ellipse 62% 76% at 43% 100%,#abe4db,transparent 78%),
+  radial-gradient(ellipse 56% 77% at 100% 96%,#b9bcfc,transparent 80%),#e0ecff;
+ color:var(--theme-text);
+}
 :root[data-theme="glass"] #app .workspace {background:transparent}
 :root[data-theme="glass"] #app :is(.topbar,.commandbar) {
  background:#ffffff69;
@@ -184,13 +190,14 @@ html,body{height:100%;overflow:hidden}.stage{padding:0;width:100%;height:100%;ov
  color:var(--theme-text);
 }
 :root[data-theme="glass"] #app .panel {
- background:var(--glass-pane);
- border-color:#ffffffd9;
+ background:linear-gradient(145deg,#ffffffa6,#ffffff29 58%,#edf7ff40);
+ border-color:#fff #ffffffcc #a7bcd1 #ffffffdf;
  border-radius:12px;
- box-shadow:var(--glass-edge);
+ box-shadow:inset 0 2px 0 #fff,inset 0 0 0 1px #ffffff70,
+  0 3px 6px #24466c26,0 8px 17px #24466c30;
 }
 :root[data-theme="glass"] #app .panel-header {
- background:#ffffff63;
+ background:linear-gradient(180deg,#ffffff9e,#ffffff38);
  border-bottom-color:#aac0d28f;
  border-radius:11px 11px 0 0;
 }
@@ -222,8 +229,11 @@ html,body{height:100%;overflow:hidden}.stage{padding:0;width:100%;height:100%;ov
  background:#203e5d50;
  backdrop-filter:blur(3px);
 }
-:root[data-theme="glass"] dialog.project-editor:has(>.pe-grid) {
+/* Standalone panels use the same color field as the workbench. */
+:root[data-theme="glass"] :is(dialog.fpga-organizer:not(.fpga-save-dialog),.device-info-dialog,dialog.pe-template-dialog,dialog.project-editor:has(>.pe-grid)) {
  background:var(--glass-pane),var(--glass-field);
+}
+:root[data-theme="glass"] dialog.project-editor:has(>.pe-grid) {
  border-radius:16px;
  box-shadow:var(--glass-edge),0 22px 60px #213e6752;
 }
@@ -235,11 +245,24 @@ html,body{height:100%;overflow:hidden}.stage{padding:0;width:100%;height:100%;ov
 :root[data-theme="glass"] .project-editor.pe-maximized > .pe-grid {
  margin:12px 14px 14px;
 }
-:root[data-theme="glass"] .project-editor .pe-grid > :is(aside,main,.pe-step-parameters) {
+:root[data-theme="glass"] :is(
+ .project-editor .pe-grid > :is(aside,main,.pe-step-parameters),
+ .variable-scan .vs-columns > :is(aside,section)
+) {
  background:var(--glass-pane);
- border-color:#ffffffd9;
+ border:1px solid;
+ border-color:#fff #ffffffdf #b3c9de #ffffffdf;
  border-radius:11px;
- box-shadow:var(--glass-edge);
+ box-shadow:inset 0 2px 0 #fff,inset 0 0 0 1px #ffffff70,
+  0 3px 5px #24466c26,0 8px 15px #24466c32;
+}
+:root[data-theme="glass"] dialog.variable-scan {
+ background:var(--glass-field);
+}
+:root[data-theme="glass"] .variable-scan .vs-columns {margin:10px 13px 12px}
+:root[data-theme="glass"] .variable-scan .vs-split {
+ background:transparent;
+ border-inline:0;
 }
 :root[data-theme="glass"] .project-editor .pe-grid > aside > nav {
  padding:5px;
@@ -249,6 +272,15 @@ html,body{height:100%;overflow:hidden}.stage{padding:0;width:100%;height:100%;ov
  background:var(--theme-workspace);
  color:var(--theme-text);
 }
+:root[data-theme="glass"] #app #code :is(.script-module-columns,.code-area),
+:root[data-theme="glass"] #app .serial-log {
+ background:#f7fbff;
+}
+:root[data-theme="glass"] #app #code :is(.script-source-stack,.script-source-ink) {background:transparent}
+:root[data-theme="glass"] #app #recipe :is(#recipe-table,#raw-recipe) {background:var(--chart-surface)}
+:root[data-theme="glass"] #app #recipe #recipe-table th {background:#d9ebfa}
+:root[data-theme="glass"] #app #recipe #recipe-table tbody tr:nth-child(even):not(.selected,.current) {background:#eef6fc}
+:root[data-theme="glass"] #app :is(input:not([type=radio],[type=checkbox]),select) {background-color:#ffffffa1}
 :root[data-theme="glass"] :is(#app,.project-editor,.variable-scan) :is(input,select,textarea)::placeholder {
  color:var(--theme-muted);
  opacity:1;
@@ -262,3 +294,99 @@ html,body{height:100%;overflow:hidden}.stage{padding:0;width:100%;height:100%;ov
  text-align:center;
  vertical-align:middle;
 }
+
+#uart .uart-command-reference,#uart.expanded #uart-favorites {display:none}
+#uart.expanded > .body {
+ grid-template-columns:minmax(280px,var(--uart-workspace-left,330px)) 10px minmax(0,1fr) 10px var(--uart-workspace-command,clamp(240px,24%,365px));
+}
+#uart.expanded .uart-command-reference {
+ display:flex;flex-direction:column;grid-column:5;grid-row:1;min-height:0;min-width:0;
+ gap:10px;padding:12px;background:var(--theme-surface);
+ border:1px solid var(--theme-border);border-radius:9px;
+}
+.uart-command-reference header {display:flex;justify-content:space-between;align-items:center;gap:8px}
+.uart-command-reference h3,.uart-journal-heading {margin:0;font-size:14px}
+.uart-journal-heading {padding:8px 12px;border-bottom:1px solid var(--theme-border)}
+.uart-command-reference input {width:100%;box-sizing:border-box;padding:7px}
+.uart-command-list {display:grid;align-content:start;gap:3px;flex:1;min-height:0;overflow:auto}
+.uart-command-list button {display:grid;grid-template-columns:58px 1fr;gap:6px;text-align:left;white-space:normal;padding:6px}
+.uart-command-list button[aria-pressed=true] {background:var(--theme-tint);border-color:var(--theme-accent)}
+.uart-command-detail {display:grid;gap:7px;max-height:42%;overflow:auto;border:1px solid var(--theme-border);border-radius:6px;padding:8px}
+.uart-command-detail :is(code,pre) {white-space:pre-wrap;overflow-wrap:anywhere}
+.uart-command-detail pre {max-height:10em;overflow:auto}
+@container focus-panel (max-width:800px) {
+ #uart.expanded .uart-command-reference {min-height:360px;margin:0}
+}
+
+.uart-command-controls {display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.uart-command-controls [hidden],.uart-command-detail[hidden] {display:none}
+.uart-command-manager form {display:grid;gap:10px;min-width:min(420px,65vw)}
+.uart-command-manager label {display:grid;gap:4px}
+.uart-command-manager textarea {resize:vertical}
+
+.uart-command-controls button[aria-pressed=true] {background:var(--theme-tint);border-color:var(--theme-accent);color:var(--theme-accent)}
+.uart-command-reference > footer {flex-shrink:0;border-top:1px solid var(--theme-border);padding-top:8px}
+
+#uart.expanded #serial-log {
+ font-family:"Cascadia Mono",Consolas,"Microsoft YaHei","Noto Sans CJK SC",monospace;
+ font-size:15px;line-height:1.6;
+}
+#uart.expanded #serial-log:is([data-format="TEXT"],[data-format="empty"]) {
+ font-family:"Segoe UI","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+}
+
+#uart.expanded .uart-split-left {font:14px/1.5 "Segoe UI","Microsoft YaHei","Noto Sans CJK SC",sans-serif}
+#uart.expanded .uart-split-left :is(label,select,button,.section-label,.serial-console-info,.radio-row,#serial-byte-count,#uart-link-status) {font-size:14px}
+#uart.expanded #send-data {font:15px/1.6 "Cascadia Mono",Consolas,"Microsoft YaHei",monospace}
+
+#uart.expanded .uart-split-left .serial-connection :is(label,select,#port) {font-size:16px}
+.uart-command-list button span {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+:root[data-theme="glass"] #app #uart.expanded :is(.serial-connection,.serial-manual-send,.serial-receive,.uart-assist-area,.uart-command-reference) {
+ background:var(--glass-pane);
+ border:1px solid #ffffffdf;
+ border-radius:10px;
+ box-shadow:var(--glass-edge);
+}
+:root[data-theme="glass"] #app #uart.expanded .uart-log-tools {background:transparent}
+:root[data-theme="glass"] #app #uart.expanded :is(#serial-log,#send-data) {background:#f8fbffd9}
+
+.serial-send-heading {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.serial-send-heading .section-label {margin:0}
+:root[data-theme="glass"] #app #uart.expanded {
+ background:radial-gradient(ellipse at 4% 6%,#afd0f2,transparent 61%),
+  radial-gradient(ellipse at 97% 4%,#f5d9c8,transparent 57%),
+  radial-gradient(ellipse 43% 42% at 23% 104%,#daeae9,transparent 72%),
+  radial-gradient(ellipse at 100% 95%,#cbc9ed,transparent 58%),#e1e9f4;
+}
+:root[data-theme="glass"] #app #uart.expanded > .body {background:transparent}
+:root[data-theme="glass"] #app #uart.expanded :is(.serial-connection,.serial-manual-send,.serial-receive,.uart-assist-area,.uart-command-reference) {
+ background:linear-gradient(145deg,#ffffffa6,#ffffff29 58%,#edf7ff40);
+ border-radius:12px;
+ border-color:#fff #ffffffcc #a7bcd1 #ffffffdf;
+ box-shadow:inset 0 2px 0 #fff,inset 0 0 0 1px #ffffff70,0 3px 6px #24466c26,0 8px 17px #24466c30;
+}
+:root[data-theme="glass"] #app #uart.expanded .uart-assist-area {overflow:hidden}
+:root[data-theme="glass"] #app #uart.expanded .uart-log-tools {border:0}
+
+#uart.expanded .send-row {grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}
+#uart.expanded .send-row>[data-action=send] {grid-column:1;grid-row:3;justify-self:start}
+#uart.expanded .uart-journal-heading {
+ width:100%;flex-shrink:0;text-align:left;background:transparent;border:0;border-radius:0;
+}
+#uart .uart-journal-heading::before {content:"▸";display:inline-block;width:1.1em}
+#uart .uart-journal-heading[aria-expanded=true]::before {content:"▾"}
+#uart.expanded .uart-split-right:has(.uart-journal-heading[aria-expanded=false]) {
+ grid-template-rows:minmax(0,1fr) 10px auto;
+}
+#uart.expanded .uart-split-right:has(.uart-journal-heading[aria-expanded=false]) #uart-workspace-right-y-split {visibility:hidden}
+#uart.expanded .uart-assist-area:has(.uart-journal-heading[aria-expanded=false]) {min-height:0}
+#uart.expanded .send-row > #send-data {grid-column:1/-1;box-sizing:border-box;min-height:0}
+#uart .send-row > .serial-ending {grid-column:1/-1;grid-row:3}
+#uart.expanded .send-row > .serial-ending {
+ grid-column:2;grid-row:3;align-self:center;justify-self:end;gap:8px;min-width:0;white-space:nowrap;
+}
+#uart.expanded .send-row > .serial-ending select {width:clamp(68px,8vw,115px)}
+
+#uart.expanded #uart-workspace-command-x-split {grid-column:4;grid-row:1;cursor:col-resize}
+@container focus-panel (max-width:800px) {#uart.expanded #uart-workspace-command-x-split {display:none}}
