@@ -1,5 +1,15 @@
 # ElecTest2026 Windows x86 试用版
 
+源码提交 `cbf34f69b3301c5accb39ad3680407b097b537a5`。
+
+首次启动默认使用流光晶透，修复串口收发日志初始化报错，并更新图案预览和图案库字体。Windows 实机与仪器联机尚未验证。
+
+[下载 ZIP](https://raw.githubusercontent.com/yoyo-mical/ElecTest2021/desktop-downloads/ElecTest2026-desktop-trial-cbf34f6.zip)
+
+---
+
+# ElecTest2026 Windows x86 试用版
+
 源码提交 ab4e4047189fa9fd77bbeee1e38c7ca50ae0012d。
 
 流光晶透放大面板使用直角，项目配置最大化增加边距。脚本编辑支持双击在横排与竖排间切换。包含单参数扫描显示与自由文本更新。Windows 实机与仪器联机尚未验证。
