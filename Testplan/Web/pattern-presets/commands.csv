@@ -12,7 +12,10 @@ R 100,documented,AA 02 00 00 00 64 00 00 00 00 0F 00 12 48,preset.r100,
 G 100,documented,AA 02 00 00 00 00 00 64 00 00 0F 00 12 48,preset.g100,
 B 100,documented,AA 02 00 00 00 00 00 00 00 64 0F 00 12 48,preset.b100,
 Flicker 127,original,AA 02 00 16 00 7F 0F 00 12 48,pictureBox17,
-dot check 127,original,AA 02 00 18 00 7F 0F 00 12 48,pictureBox12,
+1line1Dot,original,AA 02 00 18 00 7F 0F 00 12 48,pictureBox12,
+1line2Dot,preset,AA 02 00 9C 00 80 0F 00 12 48,preset.1line2dot,
+2line1Dot,preset,AA 02 00 1A 00 7F 0F 00 12 48,preset.2line1dot,
+2line2Dot,preset,AA 02 00 9F 00 80 0F 00 12 48,preset.2line2dot,
 Pixel check 127,original,AA 02 00 17 00 7F 0F 00 12 48,pictureBox11,
 255 1×1 bar,original,AA 02 00 20 00 FF 0F 00 12 48,pictureBox13,"FPGA manual pattern 32/20: odd rows black, even rows val; 7F confirmed on user hardware, FF/40 same documented rule pending hardware check."
 127 1×1 bar,documented,AA 02 00 20 00 7F 0F 00 12 48,preset.bar127,"FPGA manual pattern 32/20: odd rows black, even rows val; 7F confirmed on user hardware, FF/40 same documented rule pending hardware check."

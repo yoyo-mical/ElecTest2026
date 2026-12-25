@@ -91,11 +91,32 @@
     "command": "AA 02 00 16 00 7F 0F 00 12 48"
   },
   {
-    "label": "dot check 127",
+    "label": "1line1Dot",
     "source": "pictureBox12",
     "tag": "1,18,7F,,",
     "status": "original",
     "command": "AA 02 00 18 00 7F 0F 00 12 48"
+  },
+  {
+    "label": "1line2Dot",
+    "source": "preset.1line2dot",
+    "tag": "1,9C,80,,",
+    "status": "preset",
+    "command": "AA 02 00 9C 00 80 0F 00 12 48"
+  },
+  {
+    "label": "2line1Dot",
+    "source": "preset.2line1dot",
+    "tag": "1,1A,7F,,",
+    "status": "preset",
+    "command": "AA 02 00 1A 00 7F 0F 00 12 48"
+  },
+  {
+    "label": "2line2Dot",
+    "source": "preset.2line2dot",
+    "tag": "1,9F,80,,",
+    "status": "preset",
+    "command": "AA 02 00 9F 00 80 0F 00 12 48"
   },
   {
     "label": "Pixel check 127",

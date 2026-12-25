@@ -1197,7 +1197,7 @@ window.openProjectEditor=function(api){
   const row=tables[0].find(([name])=>name===product);
   if(!row)return;
   ElecUartCommands.manage('项目常用指令 · '+product,ElecUartCommands.readRows(row[1]??'[]'),async commands=>{
-   const next=tables.map((table,index)=>index===0?table.map(item=>item===row?[product,JSON.stringify(commands)]:item):table);
+   const next=tables.map((table,index)=>index===0?table.map(item=>item[0]===row[0]?[product,JSON.stringify(commands)]:item):table);
    await api.saveCommands(next);
    tables=next;
   });

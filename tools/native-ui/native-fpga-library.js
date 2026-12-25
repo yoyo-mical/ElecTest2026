@@ -92,7 +92,7 @@ const crosstalkWindows={
  '1E':[[33.33,41.67,33.33,41.67]]
 };
 function supportsAdjustment(row){
- return row.code==='00'||row.code==='20'||Object.hasOwn(crosstalkWindows,row.code)||flickerRows.includes(row);
+ return row.code==='00'||row.code==='20'||row.isDotPattern||Object.hasOwn(crosstalkWindows,row.code)||flickerRows.includes(row);
 }
 function drawCrosstalk(surface,code){
  for(const inset of crosstalkWindows[code]){
@@ -114,7 +114,9 @@ function show(entry){
  const row=entry.row;
  const source=entry.source||entry;
  details.replaceChildren();
- const title=document.createElement('strong');title.textContent=entry.source||patternNames.has(entry.id)?entry.label:({'01':'三分之一黑框','07':'三分之一白框'})[row.code]||row.name;details.append(title);summary.textContent='参数调整 · '+title.textContent;
+ const title=entry.source||patternNames.has(entry.id)?entry.label:({'01':'三分之一黑框','07':'三分之一白框'})[row.code]||entry.label;
+ summary.textContent='参数调整 · '+title;
+
  const preview=document.createElement('figure');preview.className='fpga-annotated';details.append(preview);
  if(Object.hasOwn(crosstalkWindows,row.code)){
   const drawing=document.createElement('div');drawing.className='fpga-window';
@@ -122,8 +124,30 @@ function show(entry){
   if(['01','07','5E'].includes(row.code))
    drawing.insertAdjacentHTML('beforeend','<span class="fpga-bg-label">↙ 背景灰阶</span><span class="fpga-fixed-label">中心窗 · 固定</span>');
   preview.append(drawing);
- }else if(row.code==='00'){const swatch=document.createElement('div');swatch.className='fpga-solid';preview.append(swatch);}else if(row.image){const img=new Image();img.src=row.image;img.alt=row.name;preview.append(img);}else if(row.swatch){const swatch=document.createElement('div');swatch.className='fpga-solid';swatch.style.background=row.swatch;preview.append(swatch);}
- const note=document.createElement('small');note.textContent=row.code==='80'?'背景色由设备固件设置，可调整中心窗 RGB。':row.note||'';note.hidden=!note.textContent;details.append(note);
+ }else if(row.code==='00'){const swatch=document.createElement('div');swatch.className='fpga-solid';preview.append(swatch);}else if(row.dotPreview||row.reloadPreview){
+  const tile=document.createElement('div');
+  tile.className='fpga-dot-preview';
+  tile.setAttribute('role','img');
+  tile.setAttribute('aria-label',row.name);
+  tile.style.backgroundImage='url("'+row.tile+'")';
+  const description=document.createElement('div');
+  description.className='fpga-dot-description';
+  if(row.reloadPreview){
+   description.textContent=row.reloadPreview;
+  }else if(row.code==='16'){
+   description.textContent='奇数像素列点亮 R、B，偶数像素列点亮 G，所有行使用相同排列。';
+  }else if(row.code==='17'){
+   description.textContent='横向每 1 个像素、纵向每 1 行切换亮暗，同一像素的 R、G、B 同时亮或暗。';
+  }else{
+   const [,lines,dots]=row.tile.match(/([12])line([12])dot-tile[.]png$/);
+   description.textContent='横向每 '+dots+' 个子像素、纵向每 '+lines+' 行切换亮暗。';
+  }
+  const caption=document.createElement('figcaption');
+  caption.className='fpga-dot-description';
+  caption.textContent='一个正方形像素由 R、G、B 三个子像素组成。';
+  preview.append(description,tile,caption);
+ }else if(row.image){const img=new Image();img.src=row.image;img.alt=row.name;preview.append(img);}else if(row.swatch){const swatch=document.createElement('div');swatch.className='fpga-solid';swatch.style.background=row.swatch;if(swatch.style.backgroundImage.startsWith('url('))swatch.style.backgroundSize='contain';preview.append(swatch);}
+ const note=document.createElement('small');note.textContent=row.code==='80'?'背景色由设备固件设置，可调整中心窗 RGB。':row.note||'';note.hidden=!note.textContent||!!row.reloadPreview;details.append(note);
  const frame=normalizeFrame(row.frame);
  const tokens=frame.split(' ');
  const valid=/^AA 02(?: [A-F0-9]{2})+ 0F 00 12 48$/.test(frame)&&tokens[3]===row.code&&(tokens.length-8)%2===0;
@@ -237,7 +261,13 @@ function show(entry){
    const bytes=adjustedBytes(useGray);
    if(bytes)openSavePattern(source,makeFrame(bytes),entry.label);
   };
-  details.append(saveButton);
+  if(solid&&grayInput)form.append(saveButton);
+  else{
+   const actions=document.createElement('div');
+   actions.className='fpga-pattern-actions';
+   button.replaceWith(actions);
+   actions.append(button,saveButton);
+  }
  }
  update();
  return async()=>{
@@ -249,24 +279,42 @@ function show(entry){
  };
 }
 const commonCards=legacy.map((card,index)=>{
- const [label,,,rawTag,source]=patternDefinitions[index];
+ const [label,,,rawTag,source,,tile]=patternDefinitions[index];
  const tag=String(rawTag).split(',').filter(Boolean);
  const usable=/^[0-3]$/.test(tag[0]);
  const name=({'1/3黑框':'Crosstalk 1/3 黑框','1/3白框':'Crosstalk 1/3 白框'})[label]||label;
  card.lastElementChild.textContent=name;
+ const swatch=card.firstElementChild;
+ if(swatch.style.backgroundImage.startsWith('url('))swatch.style.backgroundSize='contain';
  const row={name,code:tag[1]||'',frame:usable?'AA 02 '+tag.slice(1).map(value=>'00 '+value).join(' ')+' 0F 00 12 48':'',
-  note:'',swatch:patternDefinitions[index][2],original:usable?originalActions[index]:null,
+  note:'',tile,dotPreview:!!tile,isDotPattern:tile?.endsWith('dot-tile.png'),swatch:patternDefinitions[index][2],original:usable?originalActions[index]:null,
   row:({'pictureBox5':12,'pictureBox6':13,'pictureBox7':14,'preset.r100':12,'preset.g100':13,'preset.b100':14})[source]};
  return {id:source,card,row,label:name,category:'常用'};
 });
+const reloadDescriptions={
+ '15':'相邻像素列亮暗交替，所有行使用相同排列。',
+ '3C':'相邻像素列亮暗交替，亮列显示指定颜色。',
+ '39':'横向每 1 个像素、纵向每 1 行切换亮暗，亮格显示指定颜色。',
+ '19':'横向每 1 个像素、纵向每 2 行切换亮暗。',
+ '3A':'横向每 1 个像素、纵向每 2 行切换亮暗，亮格显示指定颜色。',
+ '3E':'横向每 1 个像素、纵向每 2 行切换亮暗，亮格显示绿色。',
+ '42':'横向每 1 个像素、纵向每 2 行切换亮暗，亮格显示蓝色。',
+ '1B':'横向每 1 个像素、纵向每 4 行切换亮暗。',
+ '1C':'横向每 1 个像素、纵向每 4 行交替点亮 R、B 或 G。',
+ '3B':'横向每 1 个像素、纵向每 4 行切换亮暗，亮格显示指定颜色。',
+ 'A7':'横向每 2 个子像素、纵向每 4 行切换亮暗。'
+};
 const flickerCards=flickerRows.map(row=>{
+ const reloadPreview=reloadDescriptions[row.code];
+ const tile=reloadPreview?'pattern-presets/flicker-'+row.row+'-tile.png':null;
+ if(tile)Object.assign(row,{tile,reloadPreview});
  const card=document.createElement('button');
  card.type='button';card.className='pattern-card';
- if(row.image){
+ if(tile||row.image){
   const img=new Image();
-  img.loading='lazy';img.src=row.image;img.alt='';card.append(img);
+  img.loading='lazy';img.src=tile||row.image;img.alt='';card.append(img);
  }
- const label=shortNames[row.name]||({'01':'Crosstalk 1/3 黑框','07':'Crosstalk 1/3 白框','20':'1×1 Bar','45':'1×1 Bar（双灰阶）'})[row.code]||row.name;
+ const label=(row.code==='42'?'flicker - B 2 dot inversion':shortNames[row.name])||({'01':'Crosstalk 1/3 黑框','07':'Crosstalk 1/3 白框','20':'1×1 Bar','45':'1×1 Bar（双灰阶）'})[row.code]||row.name;
  const caption=document.createElement('span');
  caption.textContent=label;card.append(caption);
  return {id:'fpga:'+row.row,card,row,label,category:'Flicker 和重载'};
@@ -275,8 +323,10 @@ const cards=new Map();
 function registerCard(entry){
  cards.set(entry.id,entry);
  entry.card.dataset.patternId=entry.id;
+ entry.card.lastElementChild.title=entry.label;
  entry.card.onclick=safe(()=>{
   selectedId=entry.id;markSelected();
+  adjustment.scrollTop=0;
   return show(entry)();
  });
 }
@@ -288,7 +338,9 @@ function readStorage(){
  catch{return null;}
 }
 function loadPreset(preset){
- const source=cards.get(preset?.source);
+ const oldDotIds={'fpga:107':'pictureBox12','fpga:112':'preset.2line1dot',
+  'fpga:123':'preset.1line2dot','fpga:124':'preset.2line2dot'};
+ const source=cards.get(oldDotIds[preset?.source]||preset?.source);
  if(!source||source.source||!supportsAdjustment(source.row)||!/^custom:[\da-f-]{36}$/.test(preset.id)||cards.has(preset.id)
   ||typeof preset.name!=='string'||!preset.name.trim()||preset.name.length>48||typeof preset.frame!=='string'||typeof preset.category!=='string')return false;
  const original=normalizeFrame(source.row.frame).split(' ');
@@ -324,6 +376,7 @@ function setCardName(id,name){
  entry.label=name;
  entry.card.setAttribute('aria-label',name);
  entry.card.lastElementChild.textContent=name;
+ entry.card.lastElementChild.title=name;
 }
 for(const [id,name] of patternNames)setCardName(id,name);
 function writeCatalog(nextGroups,nextPresets=presets,nextNames=patternNames){
@@ -343,7 +396,10 @@ function readCatalog(saved){
   if(seen.has(entry.id))continue;
   let group=groups.find(item=>item.name===entry.category);
   if(!group){group={name:entry.category,ids:[]};groups.push(group);}
-  group.ids.push(entry.id);
+  // Place new Dot patterns beside the legacy Dotcheck slot in saved layouts.
+  const dotIndex=entry.row.isDotPattern
+   ?group.ids.findLastIndex(id=>cards.get(id).row.isDotPattern):-1;
+  group.ids.splice(dotIndex<0?group.ids.length:dotIndex+1,0,entry.id);
  }
  return groups;
 }
@@ -354,7 +410,7 @@ function renderTabs(preferred){
  tabs.replaceChildren(...groups.map(group=>{
   const tab=document.createElement('button');
   tab.type='button';tab.textContent=group.name;tab.title=group.name;
-  tab.onclick=()=>{select.value=group.name;render();};
+  tab.onclick=()=>{select.value=group.name;render();library.scrollTop=0;adjustment.scrollTop=0;};
   return tab;
  }));
 }

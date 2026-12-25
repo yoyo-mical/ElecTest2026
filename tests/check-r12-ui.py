@@ -15,7 +15,7 @@ with sync_playwright() as p:
  fmt=q.locator('#code [data-action=format]');assert fmt.is_visible() and '格式刷' in fmt.inner_text()
  q.fill('#editor','//VCOM\n  \nA 0 VCOM\n\n//ENDVCOM');fmt.click();assert q.locator('#editor').input_value()=='//VCOM\nA 0 VCOM\n//ENDVCOM'
  gray=q.locator('#gray').bounding_box();back=q.locator('#back').bounding_box();assert abs(gray['y']-back['y'])<3
- assert not q.locator('#pattern-apply-status').is_visible();assert q.locator('#patterns .pattern-card').count()==44
+ assert not q.locator('#pattern-apply-status').is_visible();assert q.locator('#patterns .pattern-card').count()==47
  # Full header status cannot overlap its following controls, including longer ports.
  q.evaluate('testPush({fields:{...testState.fields,"serial.port":"COM123"},choices:{...testState.choices,"serial.port":["COM123"]}})')
  status=q.locator('#serial-state');assert status.inner_text()=='已连接 · COM123';assert status.evaluate('(e)=>e.scrollWidth<=e.clientWidth+1')

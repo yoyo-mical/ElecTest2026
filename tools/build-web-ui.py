@@ -4,6 +4,39 @@ import re,json,hashlib,shutil
 root=Path(__file__).resolve().parents[1];approved=root/'ui/html35';source=approved/'index.html';out=root/'Testplan/Web';native=root/'tools/native-ui';s=source.read_text()
 defs=json.loads(re.search(r'const defs=(\[.*?\]);let patternIndex',s,re.S)[1])
 assert len(defs)==44
+# Replace the legacy Dotcheck entry in place and keep its ID for saved catalogs.
+dot_patterns=[
+ ('1line1Dot','pictureBox12','18','7F'),
+ ('1line2Dot','preset.1line2dot','9C','80'),
+ ('2line1Dot','preset.2line1dot','1A','7F'),
+ ('2line2Dot','preset.2line2dot','9F','80'),
+]
+dot_index=next(i for i,row in enumerate(defs) if row[4]=='pictureBox12')
+defs[dot_index:dot_index+1]=[
+ [name,'basic',f'url("pattern-presets/{name.lower()}.png") center / contain no-repeat',
+  f'1,{code},{gray},,',pattern_id,'',f'pattern-presets/{name.lower()}-tile.png']
+ for name,pattern_id,code,gray in dot_patterns
+]
+# Replace preview artwork while preserving the original hardware commands.
+tiled_previews={'pictureBox11':'pixel-check-tile.png','pictureBox17':'flicker127-tile.png'}
+for row in defs:
+ if row[4] in tiled_previews:
+  tile='pattern-presets/'+tiled_previews[row[4]]
+  row[2]=f'url("{tile}") center / contain no-repeat'
+  row.append(tile)
+# Full-frame artwork based on the original checker counts and colour sequences.
+clean_previews={
+ 'pictureBox14':'chess10x10.png',
+ 'pictureBox2':'color-bar-vertical.png',
+ 'pictureBox15':'color-bar-horizontal.png',
+ 'pictureBox1':'rgb-gradation.png',
+ 'pictureBox16':'color-gradation.png',
+}
+for row in defs:
+ if row[4] in clean_previews:
+  row[2]=f'url("pattern-presets/{clean_previews[row[4]]}") center / contain no-repeat'
+ if row[3].startswith('0,00,'):
+  row[2]='#'+''.join(row[3].split(',')[2:5])
 # Hardware-tested 0x20 single-gray row bars, preserving approved library order/IDs.
 for row in defs:
  if row[4] in ['pictureBox13','preset.bar127','preset.bar64']:
@@ -42,7 +75,7 @@ s=s.replace('（演示）','').replace('(演示)','')
 s=s.replace('<span>Back · 背景</span>','<span>Back · 参数</span>')
 s=s.replace('交互演示','本机工作台').replace('无真实硬件','等待设备连接').replace('设计预览 · 无硬件连接','本机工作台').replace('演示数据','等待测量').replace('演示值','实测值').replace('ARMCode · 示例','ARMCode')
 s=s.replace('<div class="top-right">','<div class="top-right"><label class="desktop-theme-label">主题<select id="theme" aria-label="界面主题"><option value="blue">经典深蓝</option><option value="dark" selected>时尚暗黑</option><option value="warm">柔和暖白</option><option value="graphite">中性浅灰</option><option value="ocean">幽夜星蓝</option><option value="glass">流光晶透</option></select></label>')
-s=re.sub(r'<small id="pattern-count">.*?</small>','<small id="pattern-count">44 个图案</small>',s)
+s=re.sub(r'<small id="pattern-count">.*?</small>',f'<small id="pattern-count">{len(defs)} 个图案</small>',s)
 # Empty readings and scripts until a host state arrives.
 s=re.sub(r'(<b data-reading="[^"]*">).*?(</b>)',r'\1—\2',s,flags=re.S)
 s=re.sub(r'(<div class="measure-value" id="lv">).*?(</div>)',r'\1— —\2',s,flags=re.S)
@@ -64,6 +97,13 @@ for f in approved.iterdir():
 shutil.copytree(approved/'pattern-presets',out/'pattern-presets')
 shutil.copytree(root/'tools/web-shared/fpga-images',out/'fpga-images')
 manifest=json.loads((out/'pattern-presets/manifest.json').read_text())
+dot_index=next(i for i,row in enumerate(manifest) if row['source']=='pictureBox12')
+manifest[dot_index:dot_index+1]=[
+ dict(label=name,source=pattern_id,tag=f'1,{code},{gray},,',
+      status='original' if pattern_id=='pictureBox12' else 'preset',
+      command=f'AA 02 00 {code} 00 {gray} 0F 00 12 48')
+ for name,pattern_id,code,gray in dot_patterns
+]
 for row in manifest:
  if row['source'] in ['pictureBox13','preset.bar127','preset.bar64']:
   gray={'pictureBox13':'FF','preset.bar127':'7F','preset.bar64':'40'}[row['source']]

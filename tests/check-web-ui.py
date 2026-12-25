@@ -22,7 +22,7 @@ with sync_playwright() as p:
   path=assets/r.request.url.split('https://electest.local/')[1].split('?')[0]
   if path.is_file() and path.resolve().is_relative_to(assets.resolve()):r.fulfill(path=str(path))
   else:r.abort()
- q.route('https://electest.local/**',route);n=b.new_page();n.route('https://electest.local/**',route);n.goto('https://electest.local/index.html');n.wait_for_timeout(100);assert not n.locator('#app').is_visible();assert n.locator('#auth-screen').is_visible();assert '请从 ElecTest2026' in n.locator('#auth-error').inner_text();n.close();q.add_init_script(bootstrap);q.goto('https://electest.local/index.html');q.wait_for_timeout(500);assert not errors,errors;assert q.locator('#app').is_visible();assert not q.locator('#auth-screen').is_visible();assert q.locator('.pattern-card').count()==44;assert q.locator('#native-lock').count()==0;assert q.locator('#theme option').all_text_contents()==['经典深蓝','时尚暗黑','柔和暖白','中性浅灰','幽夜星蓝','流光晶透']
+ q.route('https://electest.local/**',route);n=b.new_page();n.route('https://electest.local/**',route);n.goto('https://electest.local/index.html');n.wait_for_timeout(100);assert not n.locator('#app').is_visible();assert n.locator('#auth-screen').is_visible();assert '请从 ElecTest2026' in n.locator('#auth-error').inner_text();n.close();q.add_init_script(bootstrap);q.goto('https://electest.local/index.html');q.wait_for_timeout(500);assert not errors,errors;assert q.locator('#app').is_visible();assert not q.locator('#auth-screen').is_visible();assert q.locator('.pattern-card').count()==47;assert q.locator('#native-lock').count()==0;assert q.locator('#theme option').all_text_contents()==['经典深蓝','时尚暗黑','柔和暖白','中性浅灰','幽夜星蓝','流光晶透']
  assert q.locator('#port').input_value()=='COM1';assert q.locator('#plot .plot-point').count()==17;assert q.locator('#recipe-rows').inner_text().find('100 ms')>=0
  q.screenshot(path=str(out/'01-main.png'))
  for i,panel in enumerate(['uart','ca','code','chart','recipe','patterns'],2):
@@ -62,4 +62,4 @@ with sync_playwright() as p:
   select_setting(q,'#theme',theme);q.wait_for_timeout(200);q.screenshot(path=str(out/('main-'+theme+'.png')))
  select_setting(q,'#theme','blue');select_setting(q,'#font-scale','large');assert q.locator('#app').get_attribute('data-ui-font')=='large';select_setting(q,'#font-scale','standard')
  assert not errors,errors;b.close()
-print('PASS generated native Main + six full panels, 44 presets, independent history/Sheet/overlay/export, malformed send/script rejection, latest parameters, single native pause/resume, four themes; screenshot fixtures are not hardware readings')
+print('PASS generated native Main + six full panels, 47 presets, independent history/Sheet/overlay/export, malformed send/script rejection, latest parameters, single native pause/resume, four themes; screenshot fixtures are not hardware readings')

@@ -52,7 +52,7 @@ with scope['sync_playwright']() as playwright:
     cards = panel.locator('#pattern-grid .pattern-card')
     original = cards.evaluate_all('(cards)=>cards.map(card=>card.dataset.patternId)')
     labels = cards.evaluate_all('(cards)=>cards.map(card=>card.lastElementChild.textContent)')
-    assert len(original) == len(set(original)) == 44
+    assert len(original) == len(set(original)) == 47
     assert not open_organizer.is_visible()
     panel.locator('[data-expand]').click()
     open_organizer.click()
