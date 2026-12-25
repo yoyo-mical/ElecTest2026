@@ -38,5 +38,5 @@
  new MutationObserver(()=>{$('uart-log-export').disabled=!!running;queue();}).observe($('run-state'),{childList:true,subtree:true,characterData:true});
  const reset=actions.reset;actions.reset=function(){const result=reset.apply(this,arguments);clearTimeout(timer);timer=null;store.clear();linkedPort='';render();return result;};
  window.ElecSerialJournal={snapshot:()=>({count:store.count,payload:store.payload,omitted:store.omitted,mode:store.mode,records:store.recent().map(item=>({...item,data:item.data?Array.from(item.data):null}))})};
- select('convert');
+ updateLayout();
 })();

@@ -8,7 +8,7 @@ with sync_playwright() as p:
   if path.is_file() and path.resolve().is_relative_to(assets.resolve()):r.fulfill(path=str(path))
   else:r.abort()
  q.route('https://electest.local/**',route);q.add_init_script(bootstrap);q.goto('https://electest.local/index.html');q.wait_for_timeout(180)
- assert q.locator('html').get_attribute('data-theme')=='dark' and q.locator('#theme').input_value()=='dark'
+ assert q.locator('html').get_attribute('data-theme')=='glass' and q.locator('#theme').input_value()=='glass'
  assert q.locator('#app-exit').count()==0 and q.locator('.top-right>.row').count()==0
  assert not q.locator('#theme').is_visible();assert not q.locator('#font-scale').is_visible();assert not q.locator('#interface-scale').is_visible()
  q.click('#appearance-settings>summary');assert q.locator('#theme').is_visible() and q.locator('#font-scale').is_visible() and q.locator('#interface-scale').is_visible();q.keyboard.press('Escape');assert not q.locator('#theme').is_visible()
@@ -22,4 +22,4 @@ with sync_playwright() as p:
  select_setting(q,'#theme','dark');select_setting(q,'#font-scale','large');assert q.locator('#app').get_attribute('data-ui-font')=='large'
  q.click('#appearance-settings>summary');q.click('.brand');assert not q.locator('#theme').is_visible()
  assert not errors,errors;b.close()
-print('PASS compact 44px header, same-line studio credit, dark default and remembered preference, removed status/exit, grouped appearance controls, Escape/outside close')
+print('PASS compact 44px header, same-line studio credit, Glass default and remembered preference, removed status/exit, grouped appearance controls, Escape/outside close')

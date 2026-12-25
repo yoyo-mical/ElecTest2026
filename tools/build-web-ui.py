@@ -46,7 +46,7 @@ for row in defs:
 
 # Remove every public runtime script, including all seeded measurement/executor code.
 s=re.sub(r'<script\b[^>]*>.*?</script>','',s,flags=re.S)
-s=s.replace('<html lang="zh-CN">','<html lang="zh-CN" data-theme="dark">')
+s=s.replace('<html lang="zh-CN">','<html lang="zh-CN" data-theme="glass">')
 s=re.sub(r'<header class="review">.*?</header>','',s,flags=re.S);s=re.sub(r'<div class="review-note">.*?</div>','',s,flags=re.S);s=re.sub(r'<footer class="help">.*?</footer>','',s,flags=re.S)
 s=s.replace('<head>','<head><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'self\'; style-src \'self\' \'unsafe-inline\'; img-src \'self\' data:; connect-src \'none\'; object-src \'none\'; base-uri \'none\'; form-action \'none\'">')
 s=s.replace('<p class="section-label">CONNECTION / 串口设置</p>','')
@@ -74,7 +74,7 @@ s=re.sub(r'(<input[^>]*id="back"[^>]*>)',r'\1<button id="apply-back" type="butto
 s=s.replace('（演示）','').replace('(演示)','')
 s=s.replace('<span>Back · 背景</span>','<span>Back · 参数</span>')
 s=s.replace('交互演示','本机工作台').replace('无真实硬件','等待设备连接').replace('设计预览 · 无硬件连接','本机工作台').replace('演示数据','等待测量').replace('演示值','实测值').replace('ARMCode · 示例','ARMCode')
-s=s.replace('<div class="top-right">','<div class="top-right"><label class="desktop-theme-label">主题<select id="theme" aria-label="界面主题"><option value="blue">经典深蓝</option><option value="dark" selected>时尚暗黑</option><option value="warm">柔和暖白</option><option value="graphite">中性浅灰</option><option value="ocean">幽夜星蓝</option><option value="glass">流光晶透</option></select></label>')
+s=s.replace('<div class="top-right">','<div class="top-right"><label class="desktop-theme-label">主题<select id="theme" aria-label="界面主题"><option value="blue">经典深蓝</option><option value="dark">时尚暗黑</option><option value="warm">柔和暖白</option><option value="graphite">中性浅灰</option><option value="ocean">幽夜星蓝</option><option value="glass" selected>流光晶透</option></select></label>')
 s=re.sub(r'<small id="pattern-count">.*?</small>',f'<small id="pattern-count">{len(defs)} 个图案</small>',s)
 # Empty readings and scripts until a host state arrives.
 s=re.sub(r'(<b data-reading="[^"]*">).*?(</b>)',r'\1—\2',s,flags=re.S)
