@@ -52,7 +52,7 @@
     followTable(table,current.runId+'|'+current.points.length+'|'+current.points.at(-1)?.index,current.points.length-1,0);
     document.getElementById('measurement-summary').textContent=current.title+' · '+current.points.length+' 点';
     document.getElementById('measurement-empty').hidden=!!current.points.length;
-    document.getElementById('measurement-export').disabled=!current.points.length||(!!state?.busy&&current.completed===false);
+    document.getElementById('measurement-export').disabled=!!state?.measurementPreview||!current.points.length||(!!state?.busy&&current.completed===false);
   }
   function renderAll(){
     const table=document.getElementById('measurement-all-table'),scroll=table.closest('.measurement-scroll'),top=scroll.scrollTop,left=scroll.scrollLeft;const groups=retainedGroups();const first=element('tr'),second=element('tr');
@@ -76,7 +76,7 @@
     scroll.scrollTop=top;scroll.scrollLeft=left;
     const latest=groups.at(-1);followTable(table,groups.map(g=>g.runId+':'+g.points.length).join('|'),(latest?.points.length||0)-1,columns.reduce((sum,n)=>sum+n.length+2,0));
     document.getElementById('measurement-all-empty').hidden=!!groups.length;
-    document.getElementById('sheet-export-all').disabled=!groups.length;
+    document.getElementById('sheet-export-all').disabled=!!state?.measurementPreview||!groups.length;
     document.getElementById('sheet-clear-records').disabled=!groups.some(g=>edits.canEdit(g.runId));document.getElementById('sheet-clear-records').textContent=state?.busy?'删除已结束组':'删除全部组';
     document.getElementById('measurement-all-status').textContent=groups.length+' 组 · '+count+' 行；删除会同步到曲线和导出，可撤销。';
     window.dispatchEvent(new Event('electest:sheet-groups'));

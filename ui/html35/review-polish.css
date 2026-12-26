@@ -1,14 +1,21 @@
 /* Main UART send is explicitly user-expanded; all of its format inputs collapse together. */
 #uart .uart-log-tools{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;overflow:auto;padding:9px 12px;background:var(--theme-surface);border:1px solid var(--theme-border);border-top:0;font-size:11px;color:var(--theme-muted)}
 #uart .uart-log-tools[hidden]{display:none!important}
-#uart .uart-log-tools small{font-size:10px;line-height:1.7;flex-shrink:0}
-#uart-log-status{margin:5px 0;font-size:10px;line-height:1.6}
-.uart-journal-scroll{min-height:70px;max-height:200px;overflow:auto;border:1px solid var(--theme-border);margin-top:7px}
-.uart-journal-scroll table{width:100%;border-collapse:collapse;font:10px Consolas,monospace}
-.uart-journal-scroll th,.uart-journal-scroll td{padding:6px;text-align:left;border-bottom:1px solid var(--theme-border);overflow-wrap:anywhere}
-.uart-journal-scroll th{position:sticky;top:0;background:var(--theme-chrome)}
+#uart .uart-log-tools .uart-tool-row{flex-wrap:wrap;gap:8px}
+.uart-log-meta{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px;margin:6px 0;font-size:12px;line-height:1.5}
+#uart-log-status,.uart-log-help p{margin:0}
+.uart-log-help summary{cursor:pointer}
+.uart-log-help[open]{flex-basis:100%}
+.uart-log-help p{padding:4px 0}
+.uart-journal-scroll{min-height:88px;max-height:250px;overflow:auto;border:1px solid var(--theme-border);border-radius:6px}
+.uart-journal-scroll table{width:100%;border-collapse:collapse;font-size:13px;line-height:1.5;color:var(--theme-text)}
+.uart-journal-scroll th,.uart-journal-scroll td{padding:6px 8px;text-align:left;border-bottom:1px solid var(--theme-border)}
+.uart-journal-scroll th{position:sticky;top:0;white-space:nowrap;background:var(--theme-chrome);font-weight:600}
+.uart-journal-scroll td:nth-child(-n+3){white-space:nowrap}
+.uart-journal-scroll td:first-child,.uart-journal-scroll td[data-payload]{font-family:Consolas,monospace}
+.uart-journal-scroll td:last-child{overflow-wrap:anywhere}
 .uart-journal-scroll tr{cursor:pointer}
-#uart-log-selected{white-space:pre-wrap;overflow-wrap:anywhere;min-height:45px;max-height:150px;overflow:auto;font:10px/1.6 Consolas,monospace;margin:6px 0}
+#uart-log-selected{white-space:pre-wrap;overflow-wrap:anywhere;min-height:28px;max-height:150px;overflow:auto;font:12px/1.6 Consolas,"Microsoft YaHei",monospace;margin:6px 0;padding:6px 8px;color:var(--theme-text)}
 /* Destructive action shares a row, with a clear gap from Run Code. */
 #code .mini-toolbar{align-items:center}
 #code .mini-toolbar [data-action=download]{min-height:30px;padding:5px 8px}

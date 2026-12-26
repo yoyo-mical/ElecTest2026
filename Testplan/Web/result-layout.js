@@ -4,8 +4,16 @@
  addEventListener('electest:axis-order',()=>decorate());
  const selected=new Map(),order=[],sizes=new Map(),columns={};let layout='grid3',dragId=null;
  function separator(label,vertical,move,reset){const h=document.createElement('div');h.className='result-split '+(vertical?'vertical':'horizontal');h.tabIndex=0;h.setAttribute('role','separator');h.setAttribute('aria-label',label);h.setAttribute('aria-orientation',vertical?'vertical':'horizontal');h.onpointerdown=e=>{if(e.button!==0)return;e.preventDefault();h.setPointerCapture(e.pointerId);let last=vertical?e.clientX:e.clientY;h.onpointermove=e=>{const now=vertical?e.clientX:e.clientY,scale=chart.getBoundingClientRect().width/chart.offsetWidth;move((now-last)/scale);last=now;};h.onpointerup=h.onpointercancel=()=>{h.onpointermove=null;};};h.onkeydown=e=>{if(['ArrowLeft','ArrowUp','ArrowRight','ArrowDown'].includes(e.key)){e.preventDefault();move((['ArrowLeft','ArrowUp'].includes(e.key)?-1:1)*(e.shiftKey?40:10));}if(e.key==='Home'){e.preventDefault();reset();}};h.ondblclick=reset;return h;}
- let ratio=.6;const combined=separator('调整曲线与 Sheet 大小',true,d=>{const stacked=work.dataset.stacked==='true',total=stacked?work.clientHeight:work.clientWidth;ratio=Math.max(.2,Math.min(.8,ratio+d/Math.max(1,total)));applyCombined();},()=>{ratio=.6;applyCombined();});work.children[0].after(combined);
- function applyCombined(){const stacked=work.clientWidth<900;work.dataset.stacked=String(stacked);combined.className='result-split '+(stacked?'horizontal':'vertical');combined.setAttribute('aria-orientation',stacked?'horizontal':'vertical');combined.setAttribute('aria-valuenow',Math.round(ratio*100));if(work.dataset.mode==='both'){const total=(stacked?work.clientHeight:work.clientWidth)-8;work.style.gridTemplateColumns=stacked?'minmax(0,1fr)':`minmax(0,${total*ratio}px) 8px minmax(0,1fr)`;work.style.gridTemplateRows=stacked?`minmax(0,${total*ratio}px) 8px minmax(0,1fr)`:'minmax(0,1fr)';}else{work.style.gridTemplateColumns='';work.style.gridTemplateRows='';}}
+ const defaultRatio=.55;let ratio=defaultRatio;
+ const combined=separator('调整曲线与 Sheet 宽度',true,d=>{
+  ratio=Math.max(.25,Math.min(.75,ratio+d/Math.max(1,work.clientWidth-8)));
+  applyCombined();
+ },()=>{ratio=defaultRatio;applyCombined();});
+ work.children[0].after(combined);
+ function applyCombined(){
+  combined.setAttribute('aria-valuenow',Math.round(ratio*100));
+  work.style.gridTemplateColumns=work.dataset.mode==='both'?`minmax(0,${ratio}fr) 8px minmax(0,${1-ratio}fr)`:'';
+ }
  new ResizeObserver(applyCombined).observe(work);addEventListener('electest:results-mode',applyCombined);
  const toolbar=document.createElement('div');toolbar.className='result-layout-tools';toolbar.innerHTML='<label>布局 <select id="result-layout"><option value="grid3">网格 · 3列 / 九宫格</option><option value="grid2">网格 · 2列</option><option value="horizontal">左右</option><option value="vertical">上下</option><option value="overlay">同类曲线叠加</option></select></label><details id="result-group-picker"><summary>选择测量组</summary><div id="result-group-options"></div></details><span id="result-layout-status"></span>';
  gallery.children[0].append(toolbar);const options=toolbar.querySelector('#result-group-options'),status=toolbar.querySelector('#result-layout-status');

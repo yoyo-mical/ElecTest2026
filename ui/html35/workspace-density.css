@@ -19,7 +19,6 @@
 #patterns:not(.expanded):not(.workspace-details-open) .pattern-grid{min-height:160px}
 #patterns:not(.expanded):not(.workspace-details-open) .pattern-library-focus>.row{margin-top:2px}
 
-#chart:not(.expanded) #chart-current-workspace[data-mode=both]{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(160px,1fr) minmax(150px,1fr);overflow:auto}
 /* Keep narrow device headers on one line and keep the main UART settings directly accessible. */
 .panel:not(.expanded)>.panel-header{gap:5px;padding:0 9px}
 .panel:not(.expanded)>.panel-header>small{display:none}

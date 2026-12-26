@@ -237,7 +237,15 @@
 .project-editor [data-id=parameters] label{display:grid;grid-template-columns:minmax(130px,1fr) minmax(90px,120px) minmax(140px,1fr);gap:8px;align-items:center}
 .project-editor [data-id=recipeTools]:not([hidden]){display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}
 .variable-scan.vs-send .vs-columns{grid-template-columns:minmax(0,1fr)}
-.variable-scan.vs-send .vs-columns>[hidden]{display:none}
+.variable-scan.vs-send:not(.vs-maximized){width:min(740px,calc(100vw - 32px));height:fit-content;max-height:calc(100vh - 32px)}
+.variable-scan.vs-send :is(header,footer,.vs-tools){flex-shrink:0}
+.variable-scan.vs-send :is(footer,.vs-tools){flex-wrap:wrap;gap:8px 12px}
+.variable-scan.vs-send:not(.vs-maximized) .vs-columns{flex:0 1 auto;min-height:0;overflow:auto}
+.variable-scan.vs-send .vs-columns>section{padding:12px 16px}
+.variable-scan.vs-send #vs-params .vs-bulk{margin:4px 0 8px;padding:6px 10px}
+.variable-scan.vs-send [hidden]{display:none!important}
+.variable-scan .vs-send-modules{display:flex;flex-wrap:wrap;gap:8px 18px;margin:0 0 12px;padding:6px 10px;border:1px solid var(--theme-border);border-radius:6px}
+.variable-scan .vs-send-modules label{display:inline-flex;align-items:center;gap:6px}
 #script-dynamic-parameters[hidden]{display:none}
 
 /* Project editor lists, module boundaries and step table. */
@@ -247,6 +255,7 @@
  gap:.65em;
  min-height:2.55em;
 }
+.pe-draft-marker {margin-inline-start:auto;padding-inline-start:8px;color:var(--theme-muted);white-space:nowrap}
 .pe-list-icon {
  width:1.1em;
  height:1.1em;
@@ -528,9 +537,6 @@
  border-bottom:1px solid var(--theme-border);
  overflow-wrap:anywhere;
 }
-.project-editor .pe-code-parameters [data-id=parameters] .pe-readback-parameter {
- grid-template-columns:minmax(0,1fr) minmax(45px,22%) auto;
-}
 .pe-code-parameters [data-id=parameters] input:last-child {grid-column:1/-1}
 .pe-code-parameters input {width:100%;box-sizing:border-box}
 
@@ -805,6 +811,8 @@
 .project-editor .pe-step-context button:hover:not(:disabled),
 .project-editor .pe-step-context button:focus-visible {background:var(--theme-tint)}
 .project-editor .pe-step-context button:disabled {opacity:.45;cursor:default}
+.project-editor .pe-code-template-menu {position:absolute}
+.project-editor .pe-code-template-menu button {display:block;text-align:left;padding-inline:12px}
 
 .pe-editor-title {display:flex;align-items:center;gap:12px}
 
@@ -830,7 +838,11 @@
 .recipe-step-fields :is(input:not([type=checkbox]),select) {width:60%;min-width:0}
 .recipe-step-dialog form {min-width:min(360px,65vw)}
 
-.variable-scan .vs-serial-hex:not([hidden]) {display:grid;gap:8px}
+.variable-scan .vs-serial-hex:not([hidden]) {display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.variable-scan .vs-serial-hex>label {display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.variable-scan .vs-serial-presets {padding:7px 10px;border:1px solid var(--theme-border);border-radius:6px}
+.variable-scan .vs-serial-presets summary {cursor:pointer}
+.variable-scan .vs-serial-presets select {display:block;width:100%;margin-top:6px}
 .variable-scan .vs-serial-hex textarea {
  width:100%;box-sizing:border-box;padding:10px;resize:vertical;
  background:var(--theme-workspace);color:var(--theme-text);border:1px solid var(--theme-border);

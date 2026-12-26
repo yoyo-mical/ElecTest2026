@@ -22,7 +22,19 @@ with sync_playwright() as p:
      assert q.locator(selector).evaluate('(e)=>{const r=e.getBoundingClientRect(),box=e.closest(".chart-options-menu").getBoundingClientRect();return r.left>=box.left&&r.right<=box.right+1&&r.top>=box.top&&r.bottom<=box.bottom+1}')
     assert not q.locator('#interpolation-note').is_visible() and not q.locator('#chart-live-state').is_visible()
  before=q.locator('#plot .plot-point').count();q.click('#zoom-in');assert q.locator('#plot .plot-point').count()<before;q.click('#zoom-out');assert q.locator('#plot .plot-point').count()==before
- q.select_option('#curve-style','points');q.select_option('#result-axis-order','ascending');assert q.locator('#plot .plot-point').count()==before
+ for run in [1,2,3]:
+  q.evaluate('(run)=>ElecMeasurements.viewGroup(run)',run)
+  for mode,segment in [('line','L'),('smooth','C'),('points',None)]:
+   q.select_option('#curve-style',mode)
+   assert q.locator('#plot .plot-point').count()==before
+   path=q.locator('#plot path:not([data-previous])')
+   if segment:
+    assert path.get_attribute('d').count(segment)==before-1
+    assert path.evaluate('''p=>{const end=p.getPointAtLength(p.getTotalLength()),last=p.parentNode.querySelector('.plot-point:last-of-type');return Math.abs(end.x-Number(last.getAttribute('cx')))<.1&&Math.abs(end.y-Number(last.getAttribute('cy')))<.1}''')
+   else:
+    assert path.count()==0
+ assert q.evaluate("smoothThrough([[0,0,1],[0,1,2],[3,2,3]])").startswith('M0 0 L0 1 C')
+ q.select_option('#result-axis-order','ascending')
  assert q.evaluate('testRequests.length')==requests
  assert not errors,errors;b.close()
 print('PASS chart options main/expanded at 1280/1600 widths and 100%/130% font, no clipped controls/footer text, curve/zoom/order actions without device requests')

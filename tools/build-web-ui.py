@@ -143,8 +143,9 @@ for row in sheet.findall('.//{*}row'):
   value=cell.findtext('{*}v')
   if value is not None:
    cells[cell.attrib['r'][0]]=shared_text[int(value)] if cell.get('t')=='s' else value
- if row.get('r')!='1' and cells.get('A'):
+ if row.get('r')!='1' and cells.get('A') and cells.get('C','').strip():
   commands.append([cells.get(column,'') for column in 'ABC'])
+commands.sort(key=lambda command: command[0] != 'AA97')
 (out/'uart-command-data.js').write_text('const uartCommandRows = '+json.dumps(commands,ensure_ascii=False)+';\n',encoding='utf-8')
 (out/'SOURCE.json').write_text(json.dumps({'source':'ui/html35/index.html','sha256':hashlib.sha256(source.read_bytes()).hexdigest(),'htmlVersion':35,'nativeRevision':'desktop-r14_2-fix-20261127','htmlSourceCommit':'f04b6c1427e95640dbb71fbaa1851bb70064c2bd','runtimeScripts':scripts,'sharedUiSource':'ui/html35 + tools/native-ui','previewSimulationIncluded':False,'packagingAuthorized':True},indent=2)+'\n')
 print('Generated native desktop interface from HTML35; no public simulation runtime included; packaging performed separately.')

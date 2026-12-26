@@ -24,8 +24,12 @@
    throw Error('常用指令配置格式无效。');
   return rows;
  }
+ function fixedRows(rows){
+  return rows.filter(([, , frame])=>frame.trim())
+   .sort(([first],[second])=>Number(second==='AA97')-Number(first==='AA97'));
+ }
  let fixed=uartCommandRows;
- try{fixed=readRows(localStorage.getItem(storage)??JSON.stringify(fixed));}catch{}
+ try{fixed=fixedRows(readRows(localStorage.getItem(storage)??JSON.stringify(fixed)));}catch{}
  function manage(title,commands,save){
   const modal=document.createElement('dialog');
   modal.className='project-editor pe-discard-dialog uart-command-manager';
@@ -76,7 +80,8 @@
  }
  window.ElecUartCommands={readRows,manage,fixed:()=>fixed};
  manageFixed.onclick=()=>manage('管理固定指令',fixed,next=>{
-  localStorage.setItem(storage,JSON.stringify(next));fixed=next;render();
+  const ordered=fixedRows(next);
+  localStorage.setItem(storage,JSON.stringify(ordered));fixed=ordered;render();
  });
  let selected=null;
  const locked=()=>!!state?.busy||!!running;
@@ -121,6 +126,13 @@
     select(command,button);
     fill(frame);
    };
+   if(category==='fixed'){
+    button.ondblclick=()=>{
+     if(locked()||!frame)return;
+     fill(frame);
+     panel.querySelector('button[data-action="send"]').click();
+    };
+   }
    list.append(button);
    if(command===selected)select(command,button);
   }

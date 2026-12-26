@@ -75,6 +75,9 @@ namespace Testplan {
                 core.AddWebResourceRequestedFilter("*",CoreWebView2WebResourceContext.All);
                 core.WebResourceRequested+=(s,e)=>{Uri uri;if(!Uri.TryCreate(e.Request.Uri,UriKind.Absolute,out uri)||uri.Scheme!="https"||uri.Host!="electest.local"){e.Response=core.Environment.CreateWebResourceResponse(new MemoryStream(),403,"Forbidden","");}};
                 core.WebMessageReceived+=OnMessage;
+#if DEBUG
+                await core.AddScriptToExecuteOnDocumentCreatedAsync("window.elecDebugMeasurementPreview=true;");
+#endif
                 core.NavigationCompleted+=(s,e)=>{ready=e.IsSuccess;if(e.IsSuccess)browser.ZoomFactor=InterfaceScale.Factor(licenseSettings.uiScale);if(!ready)ShowFailure("本地界面加载失败："+e.WebErrorStatus);};
                 StartupDiagnostics.Write("WebView2 ready; navigating local interface.");
                 core.Navigate(AppUrl);browser.BringToFront();stateTimer.Start();

@@ -81,6 +81,9 @@ window.openVariableScan=function(api){
   if(variables.length)blocks.push({name:block.name,axes:variables});
  }
  const sendOnly=kind==='send';
+ const sendModules=new Set(sendOnly?(api.saved?.modules??[saved?.chosenModule??parsed.blocks[0]?.name])
+  .filter(name=>parsed.blocks.some(block=>block.name===name)):[]);
+ let moduleChoices;
  const applyBest=$('#vs-apply-best');
  const writebackLabel=applyBest.parentElement;
  const choices={single:!api.saved,multi:false};
@@ -98,28 +101,48 @@ window.openVariableScan=function(api){
   applyBest.checked=choices[writebackMode];
  }
  $('#vs-metric').addEventListener('change',showApplyBest);
- if(kind!=='multi'){
+ if(sendOnly){
   d.classList.add('vs-simple');
-  d.querySelector('header strong').textContent=sendOnly?'下发 Code':'单参数扫描';
+  d.querySelector('header strong').textContent='下发 Code';
+  $('#vs-metric').parentElement.hidden=true;
+  moduleChoices=document.createElement('fieldset');
+  moduleChoices.className='vs-send-modules';
+  const title=document.createElement('legend');
+  title.textContent='模块';
+  moduleChoices.append(title);
+  for(const block of parsed.blocks){
+   const label=document.createElement('label'),checkbox=document.createElement('input');
+   checkbox.type='checkbox';
+   checkbox.checked=sendModules.has(block.name);
+   checkbox.onchange=()=>{
+    if(checkbox.checked)sendModules.add(block.name);
+    else sendModules.delete(block.name);
+    params();
+   };
+   label.append(checkbox,block.name);moduleChoices.append(label);
+  }
+  $('#vs-params').before(moduleChoices);
+ }else if(kind!=='multi'){
+  d.classList.add('vs-simple');
+  d.querySelector('header strong').textContent='单参数扫描';
   const simple=document.createElement('div');
   simple.innerHTML='<label>模块 <select id="vs-module" aria-label="选择模块"></select></label><label id="vs-single-label">参数 <select id="vs-single-param" aria-label="选择参数"></select></label>';
   $('.vs-tools').prepend(...simple.children);
-  if(sendOnly)$('#vs-metric').parentElement.hidden=true;
-  const list=sendOnly?parsed.blocks:blocks;
+  const list=blocks;
   $('#vs-module').append(...list.map(b=>new Option(b.name,b.name)));
   if(!list.some(b=>b.name===chosenModule))chosenModule=list[0]?.name||'';
   $('#vs-module').value=chosenModule;
   function switchModule(preferred){
    chosenModule=$('#vs-module').value;
    const block=blocks.find(b=>b.name===chosenModule);
-   if(!api.saved&&!sendOnly)$('#vs-metric').value=chosenModule.toUpperCase()==='VCOM'?'Flicker':'Lv';
+   if(!api.saved)$('#vs-metric').value=chosenModule.toUpperCase()==='VCOM'?'Flicker':'Lv';
    const select=$('#vs-single-param');
    select.replaceChildren(...(block?.axes||[]).map(a=>new Option(a.name,a.name)));
    if(preferred&&block?.axes.some(a=>a.name===preferred))select.value=preferred;
-   $('#vs-single-label').hidden=sendOnly||select.options.length<2;
-   axes.forEach(a=>a.selected=!sendOnly&&a.block===chosenModule&&a.name===select.value);
+   $('#vs-single-label').hidden=select.options.length<2;
+   axes.forEach(a=>a.selected=a.block===chosenModule&&a.name===select.value);
    params();
-   if(!sendOnly)clear();
+   clear();
   }
   $('#vs-module').onchange=()=>switchModule();
   $('#vs-single-param').onchange=()=>switchModule($('#vs-single-param').value);
@@ -137,24 +160,31 @@ window.openVariableScan=function(api){
   format.innerHTML='Code 类型 <select aria-label="Code 类型"><option value="project">项目 Code</option><option value="serial">串口 HEX</option></select>';
   $('.vs-tools').prepend(format);
   sendType=format.querySelector('select');
-  const field=document.createElement('label');
+  const field=document.createElement('div');
   field.className='vs-serial-hex';
-  field.innerHTML='串口发送内容（HEX）<textarea rows="5" spellcheck="false" aria-label="串口发送内容（HEX）" placeholder="AA 01 …"></textarea>';
+  field.innerHTML='<label>串口发送内容（HEX）<textarea rows="5" spellcheck="false" placeholder="AA 01 …"></textarea></label>';
   $('#vs-params').after(field);
   serialHex=field.querySelector('textarea');
-  const presets=document.createElement('select');
-  presets.setAttribute('aria-label','选择常用指令');
-  presets.append(new Option('手动填写 HEX',''));
-  for(const [name,commands] of [['固定常用指令',ElecUartCommands.fixed()],['项目常用指令',api.projectCommands??window.ElecProjectCommands?.(api.product)??[]]]){
-   const group=document.createElement('optgroup');group.label=name;
-   group.append(...commands.filter(row=>row[2]).map(([code,description,frame])=>new Option([code,description].filter(Boolean).join(' · '),frame)));
-   presets.append(group);
+  const presetSelectors=[];
+  for(const [name,commands,expanded] of [['固定常用指令',ElecUartCommands.fixed(),true],['项目常用指令',api.projectCommands??window.ElecProjectCommands?.(api.product)??[],false]]){
+   const group=document.createElement('details'),summary=document.createElement('summary'),presets=document.createElement('select');
+   group.className='vs-serial-presets';group.open=expanded;
+   summary.textContent=name;
+   presets.setAttribute('aria-label',name);
+   const options=commands.filter(row=>row[2]).map(([code,description,frame])=>new Option([code,description].filter(Boolean).join(' · '),frame));
+   presets.append(new Option(options.length?'选择指令':'暂无指令',''),...options);
+   presets.disabled=!options.length;
+   presetSelectors.push(presets);
+   presets.onchange=()=>{
+    if(!presets.value)return;
+    serialHex.value=presets.value;
+    for(const other of presetSelectors)if(other!==presets)other.value='';
+   };
+   group.append(summary,presets);field.insertBefore(group,serialHex.parentElement);
   }
-  presets.onchange=()=>{if(presets.value)serialHex.value=presets.value;};
-  serialHex.oninput=()=>{presets.value='';};
-  field.insertBefore(presets,serialHex);
+  serialHex.oninput=()=>presetSelectors.forEach(presets=>{presets.value='';});
   serialHex.value=ElecCode.serialDownloadSummary(api.serialHex??'');
-  sendType.value=api.serialHex!=null||!chosenModule?'serial':'project';
+  sendType.value=api.serialHex!=null||!parsed.blocks.length?'serial':'project';
   const label=$('#vs-time-label');
   timeInput.value=(api.serialTime??api.saved?.time??300)/timeFactor;
   function showSendType(){
@@ -162,8 +192,8 @@ window.openVariableScan=function(api){
    field.hidden=!raw;
    label.textContent=raw?'发送后等待 · '+unit:timeLabel;
    timeInput.setAttribute('aria-label',label.textContent);
-   for(const control of [$('#vs-module').parentElement,$('#vs-params'),$('#vs-code'),$('#vs-source')])control.hidden=raw;
-   $('#vs-status').textContent=raw?'输入完整的 HEX 字节，可用空格或换行分隔。':'选择要下发的项目 Code 模块。';
+   for(const control of [moduleChoices,$('#vs-params'),$('#vs-code').parentElement,$('#vs-source')])control.hidden=raw;
+   $('#vs-status').textContent=raw?'输入完整的 HEX 字节，可用空格或换行分隔。':'勾选要下发的项目 Code 模块。';
   }
   sendType.onchange=showSendType;
   showSendType();
@@ -238,7 +268,7 @@ window.openVariableScan=function(api){
   $('#vs-add-segment').disabled=!selected().length;
   const fixed=document.createElement('fieldset');fixed.className='vs-bulk';
   const title=document.createElement('legend');title.textContent='模块内固定值';fixed.append(title);
-  const used=new Set(sendOnly?[chosenModule]:selected().filter(a=>!a.gray).map(a=>a.block));
+  const used=sendOnly?sendModules:new Set(selected().filter(a=>!a.gray).map(a=>a.block));
   for(const block of parsed.blocks.filter(b=>used.has(b.name))){
    for(const p of block.parameters.values()){
     if(!sendOnly&&selected().some(a=>a.block===block.name&&a.name===p.name))continue;
@@ -469,11 +499,11 @@ window.openVariableScan=function(api){
    return;
   }
   const data=build(),time=Math.round(Number(timeInput.value)*timeFactor);if(timeInput.value===''||!timeInput.checkValidity())throw Error('请填写有效的 '+timeLabel+'，最小精度为 1 ms。');
-  if(sendOnly&&!chosenModule)throw Error('请先载入并选择一个模块。');
+  if(sendOnly&&!sendModules.size)throw Error('请至少勾选一个项目 Code 模块。');
   const options={...data,time,metric:sendOnly?'-':$('#vs-metric').value,pattern:$('#vs-pattern').value,
    applyBest:!applyBest.parentElement.hidden&&applyBest.checked,
    settings:{kind,script:source,definitions:api.definitions,axes,implicit,chosenModule,mode:segmented?'分段扫描':'同步步进',...(segmented?{segments:segments.map(segment=>({...segment,axes:segmentRows(segment)}))}:{}),pattern:$('#vs-pattern').value}};
-  if(await api.save(ElecCode.scanStep(options,parsed,implicit,sendOnly?[chosenModule]:[]))!==false)d.close();
+  if(await api.save(ElecCode.scanStep(options,parsed,implicit,sendOnly?[...sendModules]:[]))!==false)d.close();
  });
  const maximize=()=>{const full=d.classList.toggle('vs-maximized');$('#vs-maximize').setAttribute('aria-label',full?'还原':'最大化');$('#vs-maximize').title=full?'还原':'最大化';};$('#vs-maximize').onclick=maximize;d.querySelector('header').ondblclick=e=>{if(!e.target.closest('button'))maximize();};
  d.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>d.close());d.onclose=()=>d.remove();

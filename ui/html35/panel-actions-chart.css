@@ -14,11 +14,11 @@ nav.commandbar{display:none}
 #chart-current-workspace[hidden],#chart-gallery[hidden]{display:none!important}
 #chart-current-workspace>.chart-body{flex:1;min-height:0}
 #chart-current-workspace>.chart-body[hidden],#chart-current-workspace>#measurement-sheet[hidden]{display:none!important}
-#chart-current-workspace[data-mode=both]{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);gap:0}
-#chart-current-workspace[data-mode=both]>.chart-body{border-right:1px solid var(--theme-border);min-width:0;overflow:hidden}
-#chart-current-workspace[data-mode=both]>#measurement-sheet{min-width:0;padding:16px;overflow:hidden}
+#chart-current-workspace[data-mode=both]{display:grid;grid-template-columns:minmax(0,1.22fr) 8px minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:0}
+#chart-current-workspace[data-mode=both]>.chart-body{min-width:0;overflow:hidden}
+#chart-current-workspace[data-mode=both]>#measurement-sheet{min-width:0;padding:6px 8px;overflow:hidden}
 #chart-current-workspace[data-mode=both] .measurement-toolbar{gap:5px}#chart-current-workspace[data-mode=both] .measurement-toolbar button{font-size:10px;min-height:28px;padding:4px 6px}
-#chart-current-workspace[data-mode=both] .measurement-scroll th,#chart-current-workspace[data-mode=both] .measurement-scroll td{font-size:11px;padding:9px 10px}
+#chart-current-workspace[data-mode=both] .measurement-scroll th,#chart-current-workspace[data-mode=both] .measurement-scroll td{font-size:11px;padding:4px 6px}
 #chart-current-workspace[data-mode=both] .plot-wrap{min-height:160px}
 #chart .chart-gallery{display:flex;flex-direction:column;flex:1;min-height:0;padding:12px;gap:10px;background:var(--theme-workspace)}
 #chart .chart-gallery-grid{display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(240px,1fr);gap:12px;flex:1;min-height:0;overflow:auto;align-content:stretch;padding:1px}
@@ -32,7 +32,6 @@ nav.commandbar{display:none}
 #chart.expanded .chart-gallery-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
 #chart.expanded .chart-gallery>.measurement-toolbar button{min-height:31px;font-size:11px}
 @container focus-panel (max-width:1250px){#chart.expanded .chart-gallery-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@container focus-panel (max-width:1000px){#chart-current-workspace[data-mode=both]{grid-template-columns:1fr;grid-template-rows:minmax(240px,1.4fr) minmax(180px,1fr);overflow:auto}#chart-current-workspace[data-mode=both]>.chart-body{border-right:0;border-bottom:1px solid var(--theme-border)}}
 @container focus-panel (max-width:760px){#chart.expanded .chart-gallery-grid{grid-template-columns:1fr}#recipe.expanded .recipe-run-controls .summary{margin-left:0;width:100%}}
 
 #recipe .recipe-command-area{display:flex;align-items:center;flex-wrap:wrap;gap:10px;flex-shrink:0;padding-bottom:8px;border-bottom:1px solid var(--theme-border)}

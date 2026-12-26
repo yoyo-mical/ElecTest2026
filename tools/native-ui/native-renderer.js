@@ -2,7 +2,24 @@
 // Source-preserving SVG rendering; measurements come only from native-kernel.
 function xText(d,i){return d.hex?'0x'+d.x[i].toString(16).toUpperCase().padStart(2,'0'):String(d.x[i]);}
 function svgEl(tag,attributes={},text){const e=document.createElementNS('http://www.w3.org/2000/svg',tag);Object.entries(attributes).forEach(([k,v])=>e.setAttribute(k,v));if(text!==undefined)e.textContent=text;return e;}
-function smoothThrough(points){if(points.length<2)return points.length?'M'+points[0].join(' '):'';const delta=points.slice(1).map((p,i)=>(p[1]-points[i][1])/(p[0]-points[i][0]));const slope=points.map((_,i)=>i===0?delta[0]:i===points.length-1?delta[delta.length-1]:delta[i-1]*delta[i]<=0?0:2/(1/delta[i-1]+1/delta[i]));let path='M'+points[0].join(' ');for(let i=0;i<points.length-1;i++){const a=points[i],b=points[i+1],dx=(b[0]-a[0])/3;path+=' C'+(a[0]+dx)+' '+(a[1]+slope[i]*dx)+','+(b[0]-dx)+' '+(b[1]-slope[i+1]*dx)+','+b.join(' ');}return path;}
+function smoothThrough(points){
+ if(!points.length)return '';
+ const delta=points.slice(1).map(([x,y],i)=>{
+  const [previousX,previousY]=points[i];
+  return x===previousX?0:(y-previousY)/(x-previousX);
+ });
+ const slope=points.map((_,i)=>{
+  const before=delta[i-1]??delta[i]??0,after=delta[i]??before;
+  return before*after<=0?0:2/(1/before+1/after);
+ });
+ let path='M'+points[0][0]+' '+points[0][1];
+ for(let i=0;i<points.length-1;i++){
+  const [ax,ay]=points[i],[bx,by]=points[i+1],dx=(bx-ax)/3;
+  path+=dx===0?' L'+bx+' '+by:
+   ' C'+(ax+dx)+' '+(ay+slope[i]*dx)+','+(bx-dx)+' '+(by-slope[i+1]*dx)+','+bx+' '+by;
+ }
+ return path;
+}
 function historySnapshot(){return viewedMeasurementRunId===null?null:window.ElecMeasurementSheet?.groupSnapshot(viewedMeasurementRunId);}
 function showReading(){const view=chartViewData(),d=view.data;if(!view.count){$('#chart-reading').textContent='没有保留的测量点 · 删除后可撤销';return;}const i=view.selectedIndex;$('#chart-reading').replaceChildren();const b=document.createElement('b');b.textContent=(d.hex?'参数 ':'采样 ')+xText(d,i);$('#chart-reading').append(b,document.createTextNode('  ·  '+d.metric+' '+d.y[i].toFixed(d.decimals)+' '+d.unit+(d.points[i]?.parameters?' · '+d.points[i].parameters:'')+'  ·  点 '+(i+1)+'/'+view.count+(i===view.count-1?'（最新保留点）':'')+(chartCompare?' · 上次 '+d.previous[i].toFixed(d.decimals)+' '+d.unit+' · Δ '+(d.y[i]-d.previous[i]).toFixed(d.decimals)+' '+d.unit:'')));}
 function renderChart(){const view=chartViewData(),d=view.data,shownCount=view.count,viewSelected=view.selectedIndex,latest=shownCount-1;chartSVG.replaceChildren();if(!shownCount){const width=Math.max(280,chartSVG.clientWidth||640),height=Math.max(180,chartSVG.clientHeight||310);chartSVG.setAttribute('viewBox','0 0 '+width+' '+height);chartSVG.append(svgEl('text',{x:width/2,y:height/2,'text-anchor':'middle',fill:'var(--theme-muted)','font-size':13},view.deleted?'本组结果已删除，可撤销':'等待实测数据'));window.dispatchEvent(new CustomEvent('electest:measurement-view',{detail:measurementSnapshot()}));return;}$('#chart-label').textContent=d.title+(chartCompare?' · 历史亦为示例':'');$('#sample-count').textContent=shownCount+' 点保留 · '+(view.historical?'第 '+viewedMeasurementRunId+' 组':'已采集 '+pointCount+' / '+view.originalLength);$('#chart-stat').replaceChildren(document.createTextNode(shownCount?d.y[latest].toFixed(d.decimals):'—'));const unit=document.createElement('small');unit.textContent=d.unit;$('#chart-stat').append(unit);const minIndex=shownCount?d.y.slice(0,shownCount).indexOf(Math.min(...d.y.slice(0,shownCount))):-1;$('#secondary-label').textContent=(String(d.testKey).toLowerCase()==='vcom'||(!view.historical&&chartType==='vcom'))?'已测最低点 · 非推荐写入值':'已测范围';$('#secondary-value').textContent=!shownCount?'—':(String(d.testKey).toLowerCase()==='vcom'||(!view.historical&&chartType==='vcom'))?xText(d,minIndex)+' / '+d.y[minIndex].toFixed(2)+' '+d.unit:Math.min(...d.y.slice(0,shownCount)).toFixed(1)+' – '+Math.max(...d.y.slice(0,shownCount)).toFixed(1);$('#minimum-legend').hidden=!(String(d.testKey).toLowerCase()==='vcom'||(!view.historical&&chartType==='vcom'));$('#previous-legend').hidden=!chartCompare;$('#sample-replay').disabled=!!view.historical;$('#sample-next').disabled=!!view.historical;$('#chart-live-state').textContent=view.historical?'第 '+viewedMeasurementRunId+' 组 · 历史结果':sampling?'采集中':view.deleted?'当前组已删除':pointCount===view.originalLength?'本组采集已完成':'等待采集';$('#sample-replay').lastChild.textContent=sampling?'暂停采样':pointCount<view.originalLength?'继续采样':'采样由配方控制';$('#interpolation-note').textContent=$('#curve-style').value==='smooth'?'平滑线为插值，仅圆点是测量样本 · 原始测量数据':'每点保留原始实测值';

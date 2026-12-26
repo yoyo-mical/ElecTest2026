@@ -159,7 +159,7 @@ window.openProjectEditor=function(api){
  let tables=api.tables,product=api.selected||tables[0][0]?.[0]||'',kind=1,original='',drafts=[],dirty=false,busy=false;
  const dialog=document.createElement('dialog');
  dialog.className='project-editor';
- dialog.innerHTML='<header><h2>ElecTest2026　项目配置</h2><button data-id="maximize" aria-pressed="false">最大化</button><button data-id="close">关闭</button></header><section class="pe-project"><label for="pe-product">产品项目</label><select id="pe-product" aria-label="配置产品"></select><button data-id="create">新建项目</button><details><summary>⋯</summary><button data-id="openOther">打开其他项目配置</button><button data-id="rename">重命名项目</button><button data-id="drop">删除项目</button><button data-id="merge">合并配置</button></details><small></small></section><div class="pe-grid"><aside><nav><button data-id="codes">Code 库</button><button data-id="recipes">测试 Recipe</button><button data-id="uartCommands">项目常用指令</button></nav><div class="pe-search"><input type="search" aria-label="搜索名称"><div class="pe-search-actions"><button class="pe-template-entry" data-id="templates" hidden>从模板添加</button><button data-id="add"></button></div></div><div data-id="list"></div></aside><div class="pe-split" role="separator" aria-label="调整项目列表宽度" aria-orientation="vertical" tabindex="0"></div><main><div class="pe-editor-title"><h3 data-id="title"></h3><button data-id="delete">删除 Code</button><button type="button" data-id="deleteRecipe" hidden>删除 Recipe</button></div><div data-id="chunks"></div><div class="pe-fields"><label>显示名称 <input data-id="name"></label><label data-id="hexLabel">默认值（HEX） <input data-id="hex" placeholder="可留空"></label></div><div data-id="refs"></div><div data-id="recipeTools" hidden><label>添加步骤类型 <select data-id="newStepType" aria-label="添加步骤类型"><option value="">请选择</option><option value="multi">参数扫描</option><option value="send">下发 Code</option><option value="Pattern">Pattern · 图案</option><option value="DownLoad">DownLoad · 原始下发</option><option value="Read">Read · 读取代码文件</option><option value="Save">Save · 保存结果</option><option value="Goto">Goto · 跳转</option><option value="Lv">Lv · 亮度</option><option value="Position">Position · 移动位置</option><option value="Flicker">Flicker · 闪烁</option><option value="DelayMs">Delay · 延时</option></select></label><button data-id="moveStepUp" title="上移当前步骤">↑ 上移</button><button data-id="moveStepDown" title="下移当前步骤">↓ 下移</button><small data-id="insertHint"></small></div><nav><strong data-id="heading"></strong><div data-id="recipeViews" aria-label="配方视图" hidden><button data-id="tableView" aria-pressed="true">步骤表</button><button data-id="sourceView" aria-pressed="false">原文</button></div><button data-id="format">格式刷</button><button type="button" data-id="deleteSteps" hidden>删除步骤</button><button data-id="cancel">取消</button><button data-id="copy">另存为新测试</button><button data-id="save" class="primary"></button></nav><div class="pe-step-sheet" hidden><table aria-label="配方步骤"><thead><tr><th scope="col">#</th><th scope="col">步骤</th><th scope="col">设置</th></tr></thead><tbody></tbody></table></div><div class="pe-source"><pre class="pe-line-numbers" aria-hidden="true"></pre><div class="pe-source-stack"><pre class="pe-code-ink" aria-hidden="true"></pre><textarea wrap="off" spellcheck="false" aria-label="原文"></textarea></div></div></main><div class="pe-split pe-step-split" role="separator" aria-label="调整步骤参数宽度" aria-orientation="vertical" tabindex="0" hidden></div><section id="pe-code-parameters" class="pe-step-parameters pe-code-parameters" hidden><h3>参数默认值</h3><p data-id="noParameters">此模块没有可配置参数。</p><div data-id="parameters" hidden><div></div></div></section><section id="pe-step-parameters" class="pe-step-parameters" hidden><div class="pe-step-heading"><h3>步骤参数</h3><label>时间单位 <select data-id="timeUnit" aria-label="时间单位"><option value="ms">ms</option><option value="s">s</option></select></label></div><div data-id="ordinaryStep"></div></section></div><output role="status"></output>';
+ dialog.innerHTML='<header><h2>ElecTest2026　项目配置</h2><button data-id="maximize" aria-pressed="false">最大化</button><button data-id="close">关闭</button></header><section class="pe-project"><label for="pe-product">产品项目</label><select id="pe-product" aria-label="配置产品"></select><button data-id="create">新建项目</button><details><summary>⋯</summary><button data-id="openOther">打开其他项目配置</button><button data-id="rename">重命名项目</button><button data-id="drop">删除项目</button><button data-id="merge">合并配置</button></details><small></small></section><div class="pe-grid"><aside><nav><button data-id="codes">Code 库</button><button data-id="recipes">测试 Recipe</button><button data-id="uartCommands">项目常用指令</button></nav><div class="pe-search"><input type="search" aria-label="搜索名称"><div class="pe-search-actions"><button class="pe-template-entry" data-id="templates" hidden>从模板添加</button><button data-id="add"></button></div></div><div data-id="list"></div></aside><div class="pe-split" role="separator" aria-label="调整项目列表宽度" aria-orientation="vertical" tabindex="0"></div><main><div class="pe-editor-title"><h3 data-id="title"></h3><button data-id="delete">删除 Code</button><button type="button" data-id="deleteRecipe" hidden>删除 Recipe</button></div><div data-id="chunks"></div><div class="pe-fields"><label>显示名称 <input data-id="name"></label><label data-id="hexLabel">默认值（HEX） <input data-id="hex" placeholder="可留空"></label></div><div data-id="refs"></div><div data-id="recipeTools" hidden><label>添加步骤类型 <select data-id="newStepType" aria-label="添加步骤类型"><option value="">请选择</option><option value="multi">参数扫描</option><option value="send">下发 Code</option><option value="Pattern">Pattern · 图案</option><option value="DownLoad">DownLoad · 原始下发</option><option value="Read">Read · 读取代码文件</option><option value="Save">Save · 保存结果</option><option value="Goto">Goto · 跳转</option><option value="Lv">Lv · 亮度</option><option value="Position">Position · 移动位置</option><option value="Flicker">Flicker · 闪烁</option><option value="DelayMs">Delay · 延时</option></select></label><button data-id="moveStepUp" title="上移当前步骤">↑ 上移</button><button data-id="moveStepDown" title="下移当前步骤">↓ 下移</button><small data-id="insertHint"></small></div><nav><strong data-id="heading"></strong><div data-id="recipeViews" aria-label="配方视图" hidden><button data-id="tableView" aria-pressed="true">步骤表</button><button data-id="sourceView" aria-pressed="false">原文</button></div><button data-id="format">格式刷</button><button type="button" data-id="deleteSteps" hidden>删除步骤</button><button data-id="cancel">取消</button><button data-id="save" class="primary"></button></nav><div class="pe-step-sheet" hidden><table aria-label="配方步骤"><thead><tr><th scope="col">#</th><th scope="col">步骤</th><th scope="col">设置</th></tr></thead><tbody></tbody></table></div><div class="pe-source"><pre class="pe-line-numbers" aria-hidden="true"></pre><div class="pe-source-stack"><pre class="pe-code-ink" aria-hidden="true"></pre><textarea wrap="off" spellcheck="false" aria-label="原文"></textarea></div></div></main><div class="pe-split pe-step-split" role="separator" aria-label="调整步骤参数宽度" aria-orientation="vertical" tabindex="0" hidden></div><section id="pe-code-parameters" class="pe-step-parameters pe-code-parameters" hidden><h3>参数默认值</h3><p data-id="noParameters">此模块没有可配置参数。</p><div data-id="parameters" hidden><div></div></div></section><section id="pe-step-parameters" class="pe-step-parameters" hidden><div class="pe-step-heading"><h3>步骤参数</h3><label>时间单位 <select data-id="timeUnit" aria-label="时间单位"><option value="ms">ms</option><option value="s">s</option></select></label></div><div data-id="ordinaryStep"></div></section></div><output role="status"></output>';
  document.body.append(dialog);
  const get=id=>dialog.querySelector('[data-id="'+id+'"]'),select=dialog.querySelector('select'),search=dialog.querySelector('[type=search]'),body=dialog.querySelector('textarea'),msg=dialog.querySelector('output');
  const gutter=dialog.querySelector('.pe-line-numbers');
@@ -319,6 +319,20 @@ window.openProjectEditor=function(api){
  const items=()=>tables[kind].filter(row=>row[0]===product);
  const refs=text=>text.split(/[;；]/).map(s=>s.trim()).filter(Boolean);
  const note=text=>msg.textContent=text;
+ const pendingEdits=new Map();
+ const draftKey=(name=original)=>JSON.stringify([product,kind,name]);
+ function keepDraft(){
+  if(!dirty)return;
+  const row=editorRow();
+  if(kind===1&&parameterDraft.length)row.push(JSON.stringify(parameterDraft));
+  const rows=drafts.slice();
+  if(rows.length)rows[chunk]=row;
+  pendingEdits.set(draftKey(),{row,rows,chunk});
+ }
+ const confirmClose=()=>!(dirty||pendingEdits.size)||ElecConfirm(
+  '关闭后，未保存的草稿会丢失。是否关闭？',
+  {title:'关闭项目配置',cancel:'继续编辑',submit:'关闭并丢弃',danger:true}
+ );
  const discard=()=>!dirty||ElecConfirm('本次修改还没有保存。放弃后，这些修改将丢失。',{
   title:'放弃未保存的更改？',cancel:'继续编辑',submit:'放弃更改',danger:true
  });
@@ -352,31 +366,16 @@ window.openProjectEditor=function(api){
     if(!scoped&&axes.length===1)get('hex').value=value.value;
    }
    value.oninput=options.oninput=update;
-   if(module.toUpperCase()==='VCOM'&&/VCOM/i.test(key)){
-    const readback=document.createElement('button');
-    row.classList.add('pe-readback-parameter');
-    readback.type='button';readback.textContent='使用回读值';
-    readback.setAttribute('aria-label',module+' / '+key+' 使用回读值');
-    readback.onclick=()=>{
-     const info=state?.bootInfo;
-     const code=state?.serialConnected&&info?.connected?info.fields?.vcom:null;
-     if(!code){note('当前设备未读到 VCOM 码值，可手动填写默认值。');return;}
-     const hex=/^0x0*([0-9A-F]{1,2})$/i.exec(code)?.[1];
-     if(!hex){note('回读值 '+code+' 无法直接填入两位 HEX 默认值，请手动填写。');return;}
-     const normalized=hex.toUpperCase().padStart(2,'0');
-     const allowed=options.value.split(/[\s,，]+/).filter(Boolean).map(value=>value.toUpperCase().padStart(2,'0'));
-     if(allowed.length&&!allowed.includes(normalized)){note('回读值 '+normalized+' 不在此参数的允许档位内。');return;}
-     value.value=normalized;
-     value.dispatchEvent(new Event('input',{bubbles:true}));
-     note('已填入回读值 '+normalized+'，保存 Code 后生效。');
-    };
-    row.append(readback);
-   }
    row.append(options);content.append(row);
   }
  }
+ function editorRow(){
+  return [product,get('name').value,kind===1?get('hex').value:[...get('refs').querySelectorAll(':checked')].map(el=>el.value).join('; '),body.value];
+ }
  function current(){
-  const row=[product,get('name').value.trim(),kind===1?get('hex').value.trim().toUpperCase():[...get('refs').querySelectorAll(':checked')].map(el=>el.value).join('; '),body.value];
+  const row=editorRow();
+  row[1]=row[1].trim();
+  if(kind===1)row[2]=row[2].trim().toUpperCase();
   if(kind===1&&parameterDraft.length)row.push(JSON.stringify(codeDefinitions()));
   return row;
  }
@@ -780,7 +779,7 @@ window.openProjectEditor=function(api){
   return body.value.split('\n').map((text,original)=>({text,original,key:stepKey(original)}));
  }
  function refreshSteps(){
-  dirty=true;numberLines();recipeSteps();showRecipeView('table');note('');
+  markDirty();numberLines();recipeSteps();showRecipeView('table');note('');
  }
  function moveStep(direction){
   const next=neighboringStep(direction);
@@ -853,29 +852,64 @@ window.openProjectEditor=function(api){
  }
  function list(){const box=get('list');box.replaceChildren();
   for(const row of items().filter(r=>r[1].toLowerCase().includes(search.value.toLowerCase()))){
-   const item=button(box,row[1],async()=>{if(await discard())show(row);},row[1]===original);
+   const item=button(box,row[1],()=>{
+    if(busy||row[1]===original)return;
+    keepDraft();show(row,true);
+   },row[1]===original);
    const icon=document.createElement('span');
    icon.className=kind===1?'pe-list-icon pe-list-code':'pe-list-icon pe-list-recipe';
    icon.setAttribute('aria-hidden','true');
    item.prepend(icon);
+   if(pendingEdits.has(draftKey(row[1]))||row[1]===original&&dirty)addDraftMarker(item);
+  }
+  if(pendingEdits.has(draftKey(''))||!original&&dirty){
+   const item=button(box,'新建草稿',()=>{
+    if(busy||!original)return;
+    keepDraft();show(undefined,true);
+   },!original);
+   addDraftMarker(item);
   }
  }
- function show(row){
+ function addDraftMarker(item){
+  const marker=document.createElement('small');
+  marker.className='pe-draft-marker';
+  marker.textContent='修改中';
+  marker.setAttribute('aria-hidden','true');
+  item.setAttribute('aria-description','修改中');
+  item.append(marker);
+ }
+ function markDirty(){
+  if(dirty)return;
+  dirty=true;list();
+ }
+ function updateSaveLabel(){
+  if(drafts.length)return;
+  const type=kind===1?'Code':'Recipe';
+  get('save').textContent=(original&&get('name').value.trim()!==original?'另存为新 ':'保存 ')+type;
+ }
+ function show(row,restoreDraft=false){
   select.replaceChildren(...tables[0].map(([name])=>new Option(name,name)));select.value=product;
   get('codes').setAttribute('aria-pressed',String(kind===1));get('recipes').setAttribute('aria-pressed',String(kind===2));
   const type=kind===1?'Code':'Recipe';search.placeholder='搜索 '+type;get('title').textContent=(row?'编辑 ':'新建 ')+type;get('add').textContent='＋ 新建 '+type;get('save').textContent='保存 '+type;
-  get('heading').textContent=kind===1?'脚本原文':'Recipe 原文';get('hexLabel').hidden=kind!==1;get('copy').hidden=kind!==2;
+  get('heading').textContent=kind===1?'脚本原文':'Recipe 原文';get('hexLabel').hidden=kind!==1;
   original=row?.[1]||'';drafts=[];get('chunks').replaceChildren();dirty=false;note('');
   get('delete').hidden=kind===2;get('deleteRecipe').hidden=kind!==2;
-  draw(row||[product,'','','']);list();get('delete').disabled=get('deleteRecipe').disabled=!original;get('drop').disabled=get('rename').disabled=!product;
+  const draft=restoreDraft?pendingEdits.get(draftKey()):null;
+  if(draft?.rows.length)batch(draft.rows.slice(),draft.chunk);
+  else{
+   draw(draft?.row||row||[product,'','','']);
+   if(draft){dirty=true;updateSaveLabel();}
+  }
+  list();get('delete').disabled=get('deleteRecipe').disabled=!original;get('drop').disabled=get('rename').disabled=!product;
   dialog.querySelector('main').inert=!product;get('add').disabled=!product;get('templates').hidden=kind!==2;
+  get('add').title=kind===1?'右键选择 Code 模板':'';
  }
  let chunk=0;
- function batch(rows){
-  drafts=rows;chunk=0;original='';dirty=true;draw(rows[0]);get('delete').disabled=get('deleteRecipe').disabled=true;
+ function batch(rows,index=0){
+  drafts=rows;chunk=index;original='';dirty=true;draw(rows[index]);get('delete').disabled=get('deleteRecipe').disabled=true;
   const box=get('chunks');box.replaceChildren();box.append('已识别 '+rows.length+' 项 ');
-  rows.forEach((r,i)=>button(box,r[1],()=>{drafts[chunk]=current();chunk=i;draw(drafts[i]);[...box.children].forEach((b,j)=>b.setAttribute('aria-pressed',String(j===i)));},i===0));
-  get('save').textContent='保存 '+rows.length+' 项';
+  rows.forEach((r,i)=>button(box,r[1],()=>{drafts[chunk]=current();chunk=i;draw(drafts[i]);[...box.children].forEach((b,j)=>b.setAttribute('aria-pressed',String(j===i)));},i===index));
+  get('save').textContent='保存 '+rows.length+' 项';list();
  }
  function blocks(text){
   const lines=text.replace(/\r\n?/g,'\n').split('\n'),rows=[];let name='',begin=0,outside=false;
@@ -1080,35 +1114,35 @@ window.openProjectEditor=function(api){
   chooseSource();
   document.body.append(modal);modal.showModal();
  }
- async function save(asNew){
+ async function save(){
+  const savedDraft=draftKey();
   const next=structuredClone(tables);
   if(drafts.length)drafts[chunk]=current();
   const rows=drafts.length?drafts:[current()],seen=new Set();
   for(const raw of rows){
    const r=[...raw];
    if(kind===2)r[3]=r[3].split('\n').map(ElecCode.compileSingleScan).join('\n');
-   if(asNew){const name=await ElecPrompt('新测试名称',r[1]);if(!name)return;r[1]=name.trim();}
    if(!r[1]||!r[3].trim()||/[;；\r\n]/.test(r[1]))throw Error('请填写有效名称和原文。');
    if(kind===1){
     blocks(r[3]);if(r[2]&&!/^[\dA-F]{1,2}$/.test(r[2]))throw Error('默认值请输入 00 到 FF，或留空。');
     r[3]=ElecCode.completeDraftCode(r[3]);
    }
    if(kind===2&&!projectsKeepingLastVcom.has(product)){
-    const previous=asNew?'':items().find(row=>row[1]===original)?.[3]||'';
+    const previous=r[1]===original?(items().find(row=>row[1]===original)?.[3]||''):'';
     const code=next[1].filter(row=>row[0]===product&&refs(r[2]).includes(row[1]));
     const existing=new Set(previous.split('\n').map(line=>line.trim()));
     if(r[3].split('\n').some(line=>!existing.has(line.trim())&&needsVcomFallback(line,code))&&!await confirmVcomFallback())return;
    }
    if(seen.has(r[1]))throw Error('本批次名称重复：'+r[1]+'，请逐项命名。');seen.add(r[1]);
    const idx=next[kind].findIndex(x=>x[0]===product&&x[1]===r[1]);
-   if(idx>=0&&r[1]!==original||idx>=0&&asNew){if(asNew)throw Error('名称已存在。');if(!await ElecConfirm('替换 '+product+' 中已有的 '+r[1]+'？'))return;}
-   if(idx>=0)next[kind][idx]=r;else next[kind].push(r);
-   if(original&&!asNew&&original!==r[1]){
-    next[kind]=next[kind].filter(x=>x[0]!==product||x[1]!==original);
-    if(kind===1)for(const test of next[2].filter(x=>x[0]===product))test[2]=refs(test[2]).map(k=>k===original?r[1]:k).join('; ');
+   if(idx>=0&&r[1]!==original){
+    const type=kind===1?'Code':'Recipe';
+    if(!await ElecConfirm('当前项目已有同名 '+type+'「'+r[1]+'」。继续保存会替换这份 '+type+'。是否继续？',
+     {title:'发现同名 '+type,cancel:'返回编辑',submit:'替换并保存'}))return;
    }
+   if(idx>=0)next[kind][idx]=r;else next[kind].push(r);
   }
-  await write(next);show(items().find(r=>r[1]===[...seen][0]));note('已保存到 '+product);
+  await write(next);pendingEdits.delete(savedDraft);show(items().find(r=>r[1]===[...seen][0]));note('已保存到 '+product);
  }
  async function remove(all){
   const next=structuredClone(tables);
@@ -1155,8 +1189,14 @@ window.openProjectEditor=function(api){
   if(!await ElecConfirm('确认将以下改动保存到当前配置？\n'+changes.join('\n')))return;
   await write(next,product||next[0][0]?.[0]||'');show(items()[0]);note('合并完成。');
  }
- select.onchange=async()=>{const target=select.value;select.value=product;if(await discard()){product=target;show(items()[0]);}};
- for(const [id,k] of [['codes',1],['recipes',2]])action(id,async()=>{if(await discard()){kind=k;search.value='';show(items()[0]);}});
+ select.onchange=()=>{
+  if(busy||select.value===product)return;
+  keepDraft();product=select.value;search.value='';show(items()[0],true);
+ };
+ for(const [id,k] of [['codes',1],['recipes',2]])action(id,()=>{
+  if(kind===k)return;
+  keepDraft();kind=k;search.value='';show(items()[0],true);
+ });
  body.addEventListener('input',()=>{drawParameters();if(kind===2){resetStepClipboard();recipeSteps();}});
  get('hex').onchange=()=>{if(!ElecCode.isScoped(ElecCode.parse(body.value))){parameterDraft=[];drawParameters();}};
  action('moveStepUp',()=>moveStep(-1));
@@ -1170,9 +1210,68 @@ window.openProjectEditor=function(api){
   else showSelectedParameters();
  };
  action('tableView',()=>showRecipeView('table'));action('sourceView',()=>showRecipeView('source'));
- codePanel.addEventListener('input',()=>{dirty=true;});
- search.oninput=list;dialog.querySelector('main').oninput=()=>dirty=true;
- action('add',async()=>{if(await discard())show();});
+ codePanel.addEventListener('input',markDirty);
+ search.oninput=list;dialog.querySelector('main').oninput=markDirty;
+ const newCode=get('add'),codeTemplateMenu=document.createElement('div');
+ codeTemplateMenu.className='pe-step-context pe-code-template-menu';codeTemplateMenu.hidden=true;
+ codeTemplateMenu.setAttribute('role','menu');codeTemplateMenu.setAttribute('aria-label','新建 Code 模板');
+ async function startNewCode(template){
+  if(original)keepDraft();
+  else{
+   if(!await discard())return;
+   pendingEdits.delete(draftKey());
+  }
+  show();
+  if(template){
+   const head='//'+template;
+   draw([product,template,'',head+'\n\n//END'+template]);
+   markDirty();
+   body.focus();body.setSelectionRange(head.length+1,head.length+1);
+  }else if(kind===1)get('name').focus();
+ }
+ for(const name of ['VCOM','CKV','CKH','VGH','VGL','EQ','RGBBGR']){
+  const item=document.createElement('button');
+  item.type='button';item.textContent=name;item.setAttribute('role','menuitem');
+  item.onclick=async()=>{
+   codeTemplateMenu.hidden=true;
+   if(busy)return;
+   try{await startNewCode(name);}catch(error){note(error.message);}
+  };
+  codeTemplateMenu.append(item);
+ }
+ dialog.append(codeTemplateMenu);
+ function openCodeTemplateMenu(){
+  codeTemplateMenu.hidden=false;
+  const buttonRect=newCode.getBoundingClientRect(), dialogRect=dialog.getBoundingClientRect();
+  const left=buttonRect.left-dialogRect.left-dialog.clientLeft;
+  const below=buttonRect.bottom-dialogRect.top-dialog.clientTop+4;
+  const above=buttonRect.top-dialogRect.top-dialog.clientTop-codeTemplateMenu.offsetHeight-4;
+  const top=below+codeTemplateMenu.offsetHeight<=dialog.clientHeight?below:above;
+  codeTemplateMenu.style.left=Math.max(0,Math.min(left,dialog.clientWidth-codeTemplateMenu.offsetWidth))+'px';
+  codeTemplateMenu.style.top=Math.max(0,top)+'px';
+  codeTemplateMenu.firstElementChild.focus();
+ }
+ newCode.addEventListener('contextmenu',event=>{
+  if(kind!==1||!product||busy)return;
+  event.preventDefault();openCodeTemplateMenu();
+ });
+ newCode.addEventListener('keydown',event=>{
+  if(kind!==1||!product||busy||!(event.key==='ContextMenu'||event.shiftKey&&event.key==='F10'))return;
+  event.preventDefault();
+  openCodeTemplateMenu();
+ });
+ codeTemplateMenu.addEventListener('keydown',event=>{
+  if(event.key==='Escape'){
+   event.preventDefault();event.stopPropagation();codeTemplateMenu.hidden=true;newCode.focus();
+  }else if(event.key==='ArrowUp'||event.key==='ArrowDown'){
+   event.preventDefault();
+   const items=[...codeTemplateMenu.children],index=items.indexOf(document.activeElement);
+   items[(index+items.length+(event.key==='ArrowUp'?-1:1))%items.length].focus();
+  }
+ });
+ dialog.addEventListener('pointerdown',event=>{if(!codeTemplateMenu.contains(event.target))codeTemplateMenu.hidden=true;});
+ get('name').addEventListener('input',updateSaveLabel);
+ action('add',()=>startNewCode());
  action('templates',async()=>{if(await discard())openTemplates();});
  action('create',async()=>{if(!await discard())return;const name=(await ElecPrompt('新产品名称'))?.trim();if(!name)return;
   if(tables[0].some(r=>r[0]===name))throw Error('产品名称已存在。');
@@ -1202,20 +1301,23 @@ window.openProjectEditor=function(api){
    tables=next;
   });
  });
- action('save',()=>save(false));action('copy',()=>save(true));action('drop',()=>remove(true));action('delete',()=>remove(false));
+ action('save',save);action('drop',()=>remove(true));action('delete',()=>remove(false));
  action('deleteRecipe',()=>remove(false));action('deleteSteps',deleteSelectedSteps);
- action('cancel',()=>show(items().find(r=>r[1]===original)||items()[0]));
- action('format',()=>{body.value=kind===1?window.ElecFormatScript(body.value):body.value.split('\n').map(l=>l.trim().replace(/\s+/g,' ')).join('\n');numberLines();recipeSteps();dirty=true;});
+ action('cancel',()=>{
+  pendingEdits.delete(draftKey());
+  show(items().find(r=>r[1]===original)||items()[0]);
+ });
+ action('format',()=>{body.value=kind===1?window.ElecFormatScript(body.value):body.value.split('\n').map(l=>l.trim().replace(/\s+/g,' ')).join('\n');numberLines();recipeSteps();markDirty();});
  action('openOther',async()=>{
   get('openOther').closest('details').open=false;
-  if(!await discard())return;
+  if(!await confirmClose())return;
   busy=true;
   dialog.querySelector('.pe-grid').inert=true;
   dialog.querySelector('.pe-project').inert=true;
   try{
    const opened=await api.openOther();
    if(!opened)return;
-   tables=opened.tables;product=opened.selected;projectsKeepingLastVcom.clear();
+   tables=opened.tables;product=opened.selected;projectsKeepingLastVcom.clear();pendingEdits.clear();
    dialog.querySelector('.pe-project small').textContent=opened.path;
    search.value='';show(items()[0]);
    note('已打开 '+opened.path);
@@ -1225,7 +1327,7 @@ window.openProjectEditor=function(api){
    dialog.querySelector('.pe-project').inert=false;
   }
  });
- action('merge',merge);action('close',async()=>{if(await discard())dialog.close();});
- dialog.oncancel=async e=>{e.preventDefault();if(!busy&&await discard())dialog.close();};dialog.onclose=()=>dialog.remove();
+ action('merge',merge);action('close',async()=>{if(await confirmClose())dialog.close();});
+ dialog.oncancel=async e=>{e.preventDefault();if(!busy&&await confirmClose())dialog.close();};dialog.onclose=()=>dialog.remove();
  dialog.querySelector('small').textContent=api.path||'project-config.json';show(items()[0]);dialog.showModal();
 };

@@ -30,17 +30,12 @@ with scope['sync_playwright']() as playwright:
     })""")
     editor = page.locator('.project-editor').filter(has=page.get_by_role('heading', name='参数默认值', include_hidden=True))
     editor.get_by_role('button', name='混合模块', exact=True).click()
-    assert editor.get_by_role('button', name='使用回读值').count() == 1
-    assert editor.get_by_role('button', name='VCOM / VCOM1 使用回读值').is_visible()
+    assert editor.get_by_role('button', name='使用回读值').count() == 0
     editor.get_by_role('button', name='调整代码', exact=True).click()
-    readback = editor.get_by_role('button', name='VCOM / VCOM1 使用回读值')
     default = editor.get_by_role('textbox', name='VCOM / VCOM1 默认值')
-    page.evaluate("testPush({bootInfo:{connected:true,fields:{vcom:'0x0123'}}})")
-    readback.click()
     assert default.input_value() == ''
     page.evaluate("testPush({bootInfo:{connected:true,fields:{vcom:'0x00D1'}}})")
-    readback.click()
-    assert default.input_value() == 'D1'
+    assert default.input_value() == ''
     assert editor.get_by_role('textbox', name='VCOM / VCOM2 默认值').input_value() == ''
     default.fill('30')
     assert default.input_value() == '30'

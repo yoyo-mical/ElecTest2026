@@ -10,7 +10,7 @@
  let mode='curve',drawQueued=false;const plots=new Map();const plotResize=new ResizeObserver(queueDraw);
  const groups=()=>sheets.groups().filter(g=>g.points.length);
  function setMode(next,expand=true){
-  if(expand&&['both','gallery','manage'].includes(next)&&!chart.classList.contains('expanded'))chart.querySelector('[data-expand]').click();
+  if(expand&&['gallery','manage'].includes(next)&&!chart.classList.contains('expanded'))chart.querySelector('[data-expand]').click();
   mode=next;chart.dataset.view=next;workspace.dataset.mode=next;workspace.hidden=['gallery','all','manage'].includes(next);gallery.hidden=next!=='gallery';allView.hidden=next!=='all';const manager=document.getElementById('results-manager');if(manager)manager.hidden=next!=='manage';const manageTab=document.getElementById('results-manage-tab');if(manageTab){manageTab.classList.toggle('active',next==='manage');manageTab.setAttribute('aria-selected',String(next==='manage'));}graph.hidden=!['curve','both'].includes(next);sheet.hidden=!['sheet','both'].includes(next);
   for(const [tab,name] of [[currentTab,'curve'],[sheetTab,'sheet'],[bothTab,'both'],[galleryTab,'gallery'],[allTab,'all']]){tab.classList.toggle('active',next===name);tab.setAttribute('aria-selected',String(next===name));}
   chartCompare=false;
@@ -21,7 +21,7 @@
  document.getElementById('chart-gallery-export').onclick=()=>document.getElementById('sheet-export-all').click();
  function element(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=String(text);return e;}
  function renderGallery(){
-  const records=groups(),grid=document.getElementById('chart-gallery-grid');plotResize.disconnect();grid.replaceChildren();plots.clear();document.getElementById('chart-gallery-summary').textContent=records.length+' 组结果 · 独立坐标 / 单位';document.getElementById('chart-gallery-export').disabled=!records.length;
+  const records=groups(),grid=document.getElementById('chart-gallery-grid');plotResize.disconnect();grid.replaceChildren();plots.clear();document.getElementById('chart-gallery-summary').textContent=records.length+' 组结果 · 独立坐标 / 单位';document.getElementById('chart-gallery-export').disabled=!!state?.measurementPreview||!records.length;
   if(!records.length){grid.append(element('p','gallery-empty','暂无已记录的测试结果。采样后在这里逐组显示。'));return;}
   for(const group of records){const card=element('section','result-chart-card');card.dataset.runId=group.runId;card.dataset.testKey=group.testKey;const header=element('div','result-chart-header');header.append(element('h3','',group.title),element('span','result-group-id',groupLabel(group)));const meta=element('div','result-chart-meta');meta.append(element('span','',group.metric+' / '+group.unit),element('span','',group.points.length+' 个原始点'));const plot=element('div','result-chart-plot');const minimum=group.points.reduce((a,b)=>b.y<a.y?b:a);const minLabel=element('div','result-minimum',(group.completed?'最低值 ':'已测最小 ')+(group.hex?'0x':'')+minimum.x+' / '+minimum.y.toFixed(group.decimals)+' '+group.unit);minLabel.title=minLabel.textContent;card.append(header,meta,minLabel,plot);grid.append(card);plots.set(plot,group);plotResize.observe(plot);}
   queueDraw();
