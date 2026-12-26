@@ -8,6 +8,7 @@
 - `Testplan/Authorization/`：固定 ElecTest2026 产品的公共校验模块，仅含公钥。
 - `design-preview/`：独立设计演示；`web-preview/`：浏览器桥接测试截图。
 - [当前接入与构建说明](docs/WEBVIEW-INTEGRATION.md)。
+- [开发交接规则](AGENTS.md)与[开发进度](docs/DEVELOPMENT-HANDOFF.md)。
 - [桌面版更新清单](docs/DESKTOP-UPDATE-TRACKER.md)：记录网页版待同步功能、验收条件和发布状态；后续桌面更新先登记在此。
 - [授权防篡改、混淆与签名发布](docs/RELEASE-HARDENING.md)。
 
