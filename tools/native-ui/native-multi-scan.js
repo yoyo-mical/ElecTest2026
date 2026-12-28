@@ -555,11 +555,24 @@
  function closeStepMenu(){stepMenu.hidden=true;}
  let copiedStep=null;
  const jumpReference=line=>/^(\s*Goto[ \t]+)(\d+)(?=[ \t])/i.exec(line);
- function updateClipboardButtons(){
+ const singleStep=document.querySelector("#recipe [data-action=step]");
+ function updateStepMenuButtons(){
   const locked=state?.busy||state?.runningRecipe;
-  copyStep.disabled=!!locked||!recipeText().split('\n')[selectedLine]?.trim();
+  const hasStep=!!recipeText().split('\n')[selectedLine]?.trim();
+  copyStep.disabled=!!locked||!hasStep;
+  runStep.disabled=copyStep.disabled||singleStep.disabled;
+  removeStep.disabled=copyStep.disabled||deleteStep.disabled;
   insertStep.disabled=!!locked||!copiedStep;
  }
+ function toolbarStepAction(label,button){
+  return actionButton(stepMenu,label,()=>{
+   if(state?.busy||state?.runningRecipe||button.disabled)return;
+   closeStepMenu();
+   steps.rows[selectedLine]?.focus({preventScroll:true});
+   button.click();
+  });
+ }
+ const runStep=toolbarStepAction('运行此步骤',singleStep);
  const copyStep=actionButton(stepMenu,'复制步骤',()=>{
   if(copyStep.disabled)return;
   closeStepMenu();
@@ -570,7 +583,7 @@
    {start:0,end:start,runs:[]},{start:start+line.length,end:source.length,runs:[]}
   ]);
   copiedStep={line,runs,source};
-  updateClipboardButtons();
+  updateStepMenuButtons();
   notify('已复制第 '+(selectedLine+1)+' 步。');
  });
  const insertStep=actionButton(stepMenu,'插入已复制步骤',()=>{
@@ -610,13 +623,14 @@
   notify('已插入第 '+(index+1)+' 步。');
  });
  insertStep.title='将已复制的步骤插入选中行下方';
+ const removeStep=toolbarStepAction('删除步骤',deleteStep);
  steps.addEventListener('contextmenu',event=>{
   const row=event.target.closest('tr');
   if(row?.parentElement!==steps)return;
   event.preventDefault();
   if(state?.busy||state?.runningRecipe)return;
   row.click();
-  updateClipboardButtons();
+  updateStepMenuButtons();
   menuRecipe=recipeText();
   menuLine=selectedLine;
   stepMenu.hidden=false;
