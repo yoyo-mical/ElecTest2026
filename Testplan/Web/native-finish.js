@@ -6,7 +6,25 @@
  $('#send-data').addEventListener('input',()=>dirtyFields.add('serial.send'));
  actions.send=()=>{try{const mode=$('#uart input[name=encoding]:checked').value==='HEX'?'HEX':'ASCII';ElecSerialInput.parse($('#send-data').value,mode,$('#send-ending').value);return native('serial.send',{fields:{'serial.send':$('#send-data').value,'serial.sendMode':mode,'serial.ending':$('#send-ending').value}}).then(r=>applyState(r.state)).catch(e=>{dispatchEvent(new CustomEvent('electest:serial-write-error',{detail:{message:e.message}}));throw e;});}catch(e){dispatchEvent(new CustomEvent('electest:serial-input-error',{detail:e}));notify(e.message);}};
  $('#uart [data-action=send]').onclick=safe(()=>actions.send());
- actions['ca-connect']=()=>command(state?.meterConnected?'meter.disconnect':'meter.connect');actions.measure=()=>command('meter.measure');
+ actions['ca-connect']=()=>command(state?.meterConnected?'meter.disconnect':'meter.connect');const measureButton=$('#ca [data-action=measure]');
+ let measuring=false;
+ const safelyPaused=()=>!!(state?.runningRecipe&&state?.pauseRequested&&state?.paused);
+ function updateMeasureButton(){
+  measureButton.disabled=measuring||!state?.authorized||!state.meterConnected||(state.busy&&!safelyPaused());
+ }
+ addEventListener('native-state',updateMeasureButton);
+ updateMeasureButton();
+ actions.measure=async()=>{
+  if(measureButton.disabled)return;
+  measuring=true;updateMeasureButton();
+  try{
+   if(safelyPaused()){
+    const reply=await native('meter.measure');
+    applyState(reply.state);
+   }else await command('meter.measure');
+  }catch(error){if(safelyPaused())notify(error.message);}
+  finally{measuring=false;updateMeasureButton();}
+ };
  bind('recipe.savePath','#recipe-save-path');$('#recipe-save-path').addEventListener('input',()=>dirtyFields.add('recipe.savePath'));
  const item=$('#item');
  function number(id,name,min,max){const e=$('#'+id),hex=recipeHexFields.has(e.dataset.nativeField),v=hex?recipeHexValue(e.value):Number(e.value);if(!e.value.trim()||!Number.isInteger(v)||v<min||v>max){e.setAttribute('aria-invalid','true');if(!$('#recipe').classList.contains('expanded'))$('#recipe [data-expand]').click();e.focus();e.select();const fmt=n=>hex?n.toString(16).toUpperCase().padStart(2,'0'):String(n);throw Error(name+'必须是 '+fmt(min)+'–'+fmt(max)+(hex?' 的十六进制整数':' 的整数'));}e.removeAttribute('aria-invalid');return v;}

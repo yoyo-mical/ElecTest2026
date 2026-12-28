@@ -110,11 +110,28 @@ namespace Testplan {
             pattern.WebApply(args.fields);pattern.WebAction(request.operation,args);
             return new WebReply{id=request.id,ok=true,state=Snapshot()};
         }
+        private bool pausedMeasurementActive;
+        internal WebReply ExecutePausedMeasurement(WebRequest request){
+            AppLicense.Ensure();
+            if(disposed)throw new ObjectDisposedException("WorkspaceBackend");
+            if(request.operation!="meter.measure"||!Busy||!RunningRecipe||!recipe.WebPauseRequested||!recipe.WebPaused)
+                throw new InvalidOperationException("请等待配方进入暂停状态后再测量。");
+            if(pausedMeasurementActive)throw new InvalidOperationException("正在测量，请等待结果。");
+            if(!meter.WebScanConnected)throw new InvalidOperationException("仪器未连接，不能测量。");
+            if(request.args?.fields?.Count>0||request.args?.recipeRuns!=null)
+                throw new InvalidOperationException("暂停时测量不能修改配方或仪器设置。");
+            pausedMeasurementActive=true;
+            try{
+                CA410.Measurement();
+                return new WebReply{id=request.id,ok=true,state=Snapshot()};
+            }finally{pausedMeasurementActive=false;}
+        }
         internal WebReply Execute(WebRequest request,IWin32Window owner=null){
             AppLicense.Ensure();if(disposed)throw new ObjectDisposedException("WorkspaceBackend");
             var operation=request.operation;
             if(!Operations.Contains(operation))throw new InvalidOperationException("未允许的本机操作。");
             if(ResultEdit(operation))return EditResults(request);
+            if(Busy&&operation=="meter.measure")return ExecutePausedMeasurement(request);
             if(Busy&&IsPatternOperation(operation))return ExecutePausedPattern(request);
             if(Busy&&operation!="state")throw new InvalidOperationException("配方或设备操作进行中，请先停止后再修改。");
             if(operation=="state")return new WebReply{id=request.id,ok=true,state=Snapshot()};
