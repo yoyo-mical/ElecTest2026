@@ -163,7 +163,7 @@ function show(entry){
   form.classList.add('fpga-solid-params');
   ['R','G','B'].forEach((label,i)=>number(label,params[i],255,(bytes,value)=>bytes[i]=value));
   const grayLabel=document.createElement('label');grayLabel.className='fpga-solid-gray';grayLabel.textContent='灰阶';
-  const gray=document.createElement('input');gray.type='number';gray.min=0;gray.max=255;gray.step=1;
+  const gray=document.createElement('input');gray.type='number';gray.min=0;gray.max=255;gray.step=1;gray.required=true;
   gray.setAttribute('aria-label','纯色灰阶');gray.value=params.every(value=>value===params[0])?params[0]:'';
   gray.placeholder='0–255';
   grayInput=gray;
@@ -245,11 +245,12 @@ function show(entry){
  button.onclick=safe(()=>{useGray=false;update();return applyPattern();});
  if(solid&&grayInput){
   button.textContent='应用 RGB';
+  button.className='fpga-apply-rgb';
   form.append(button);
-  const grayButton=document.createElement('button');grayButton.type='button';grayButton.textContent='应用 Gray';
+  const grayButton=document.createElement('button');grayButton.type='button';grayButton.textContent='应用 Gray';grayButton.className='fpga-apply-gray';
   grayButton.disabled=!canApply;
   grayButton.onclick=safe(async()=>{
-   if(!grayInput.reportValidity()||grayInput.value==='')return;
+   if(!grayInput.reportValidity()){notify('请输入 0–255 的整数灰阶。');return;}
    useGray=true;update();await applyPattern(true);
   });
   form.append(grayButton);

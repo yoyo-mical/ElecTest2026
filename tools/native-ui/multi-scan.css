@@ -783,7 +783,8 @@
  align-self:end;
  white-space:nowrap;
 }
-#patterns #fpga-details .fpga-params.fpga-solid-params > button:last-child {grid-row:2}
+#patterns #fpga-details .fpga-params.fpga-solid-params > :is(.fpga-apply-gray,.fpga-save-pattern) {grid-row:2}
+#patterns #fpga-details .fpga-params.fpga-solid-params > .fpga-apply-gray {grid-column:3;justify-self:start}
 
 .vs-segment {margin:12px 0 16px}
 .vs-segment > div:first-child {display:flex;align-items:center;gap:10px;margin-bottom:6px}
