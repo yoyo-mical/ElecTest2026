@@ -513,10 +513,11 @@
  deleteStep.setAttribute('aria-label','删除选中步骤');
  deleteStep.title='删除选中步骤';
  actions['delete-row']=()=>{
-  if(state?.busy)return;
+  if(state?.busy||state?.runningRecipe)return;
   window.ElecNormalizeRecipe();
-  const runs=recipeRuns(),lines=recipeText().split('\n'),removed=selectedLine;
-  if(removed<0||!lines[removed]?.trim())return;
+  const source=recipeText(),lines=source.split('\n'),removed=selectedLine;
+  if(!source||removed<0||removed>=lines.length)return;
+  const runs=recipeRuns();
   const changes=[];
   let offset=0;
   for(const [index,line] of lines.entries()){
@@ -602,10 +603,11 @@
  });
  function updateStepMenuButtons(){
   const locked=state?.busy||state?.runningRecipe;
-  const hasStep=!!recipeText().split('\n')[selectedLine]?.trim();
+  const source=recipeText(),line=source.split('\n')[selectedLine];
+  const hasStep=!!line?.trim();
   copyStep.disabled=!!locked||!hasStep;
   runStep.disabled=copyStep.disabled||singleStep.disabled;
-  removeStep.disabled=copyStep.disabled||deleteStep.disabled;
+  removeStep.disabled=!!locked||!source||line===undefined||deleteStep.disabled;
   insertStep.disabled=!!locked||!copiedStep;
  }
  function toolbarStepAction(label,button){
