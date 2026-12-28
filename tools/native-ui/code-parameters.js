@@ -136,9 +136,10 @@ window.ElecCode = (() => {
    const byte=value.slice(index*2,index*2+2);
    return /^[0-9a-f]{2}$/i.test(byte)?[label.split('/').at(-1)+' = '+byte.toUpperCase()]:[];
   }):[];
-  if(parameters.length===1&&parameters[0].startsWith(modules+' = '))return parameters[0];
+  const remark=step.settings?.remark;
+  if(parameters.length===1&&parameters[0].startsWith(modules+' = '))return [parameters[0],remark].filter(Boolean).join(' · ');
   const detail=parameters.length?parameters.join('，'):(step.template??[]).join(' ');
-  return [modules,detail].filter(Boolean).join(' · ');
+  return [modules,detail,remark].filter(Boolean).join(' · ');
  }
  function readSerialDownload(line){
   const match=/^SerialHex[ \t]+(\d+)[ \t]+(.+)$/i.exec(line.trim());

@@ -848,3 +848,7 @@
  background:var(--theme-workspace);color:var(--theme-text);border:1px solid var(--theme-border);
  border-radius:6px;font-family:"Cascadia Mono",Consolas,monospace;
 }
+
+#vs-points input[aria-label$="步备注"] {width:100%;min-width:110px;box-sizing:border-box}
+.variable-scan .vs-remark-menu {z-index:5}
+.variable-scan :is(#vs-pattern,.vs-gray)[hidden] {display:none}

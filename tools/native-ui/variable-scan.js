@@ -10,18 +10,34 @@ window.openVariableScan=function(api){
  const $=s=>d.querySelector(s);
  $('.vs-project').textContent=api.product||'临时项目 · 当前脚本';
  const kind=api.kind||'multi';
+ const sendSeries=kind==='send-series';
+ const remarks=new Map();
+ if(sendSeries){
+  $('header strong').textContent='多步骤下发';
+  $('[data-close]').setAttribute('aria-label','关闭多步骤下发');
+  $('#vs-metric').parentElement.hidden=true;
+  $('#vs-generate').textContent='生成下发步骤表';
+  $('#vs-copy-points').textContent='复制下发步骤表';
+  $('#vs-points').previousElementSibling.querySelector('h3').textContent='下发步骤表';
+  $('#vs-status').textContent='选择要下发的 Code 变量。';
+  for(const selector of ['#vs-pattern','#vs-gray']){
+   const element=$(selector);
+   if(selector==='#vs-pattern')element.previousElementSibling.hidden=true;
+   (selector==='#vs-gray'?element.parentElement:element).hidden=true;
+  }
+ }
  let unit=api.timeUnit;
  if(!unit){try{unit=localStorage.getItem('electest.recipe.time-unit');}catch{}}
  unit=unit==='s'?'s':'ms';
  const timeFactor=unit==='s'?1000:1;
  const timeInput=$('#vs-time');
- const timeLabel='Step Time · '+unit;
+ const timeLabel=(sendSeries?'每步等待':'Step Time')+' · '+unit;
  $('#vs-time-label').textContent=timeLabel;
  timeInput.setAttribute('aria-label',timeLabel);
  timeInput.max=1000000/timeFactor;
  timeInput.step=1/timeFactor;
  timeInput.value=300/timeFactor;
- if(kind==='multi'){
+ if(kind==='multi'||sendSeries){
   const columns=$('.vs-columns');
   const panels=[...columns.children];
   const layout=[23,44,33],minimum=[15,24,18],handles=[];
@@ -96,7 +112,7 @@ window.openVariableScan=function(api){
  function showApplyBest(){
   const configured=selected();
   const includesVcom=configured.some(axis=>!axis.gray&&axis.block.toUpperCase()==='VCOM');
-  writebackLabel.hidden=sendOnly||!includesVcom||$('#vs-metric').value!=='Flicker';
+  writebackLabel.hidden=sendOnly||sendSeries||!includesVcom||$('#vs-metric').value!=='Flicker';
   writebackMode=configured.length>1?'multi':'single';
   applyBest.checked=choices[writebackMode];
  }
@@ -122,7 +138,7 @@ window.openVariableScan=function(api){
    label.append(checkbox,block.name);moduleChoices.append(label);
   }
   $('#vs-params').before(moduleChoices);
- }else if(kind!=='multi'){
+ }else if(kind!=='multi'&&!sendSeries){
   d.classList.add('vs-simple');
   d.querySelector('header strong').textContent='单参数扫描';
   const simple=document.createElement('div');
@@ -200,7 +216,7 @@ window.openVariableScan=function(api){
  }
  const selected=()=>axes.filter(a=>a.selected);
  axes.forEach(restoreAbsoluteRange);
- const segmented=kind==='multi';
+ const segmented=kind==='multi'||sendSeries;
  const segmentModes=['按行嵌套','同步步进','指定组合'];
  function sameAxis(left,right){return left.block===right.block&&left.name===right.name;}
  function restoreSegment(previous){
@@ -251,7 +267,7 @@ window.openVariableScan=function(api){
   function absoluteValue(value){return Number.isInteger(value)&&value>=0&&value<=255?fmt(axis,value):'';}
  }
  function number(a,s){const v=String(s).trim();if(!(a.gray?/^-?\d+$/:/^-?(?:0x)?[\da-f]+$/i).test(v))throw Error(a.name+'：请填写'+(a.gray?'十进制':'HEX')+'数值');const n=parseInt(v,a.gray?10:16);if(!Number.isSafeInteger(n)||n<0||n>255)throw Error(a.name+'：数值超出配置范围');return n;}
- function clear(){$('#vs-points').replaceChildren();$('#vs-copy-points').disabled=true;$('#vs-status').textContent='配置已变化，请生成测点表。';}
+ function clear(){$('#vs-points').replaceChildren();$('#vs-copy-points').disabled=true;$('#vs-status').textContent='配置已变化，请生成'+(sendSeries?'下发步骤表':'测点表')+'。';}
  async function attempt(fn){try{await fn();}catch(e){$('#vs-status').textContent=e.message;}}
  function tree(){
   const box=$('#vs-tree');box.replaceChildren();const search=$('#vs-search').value.trim().toLowerCase();
@@ -455,6 +471,51 @@ window.openVariableScan=function(api){
   }
   return result;
  }
+ let remarkMenu,remarkTarget,remarkClipboard;
+ if(sendSeries){
+  remarkMenu=document.createElement('div');remarkMenu.className='pe-step-context vs-remark-menu';
+  remarkMenu.hidden=true;
+  const copy=document.createElement('button'),paste=document.createElement('button'),remove=document.createElement('button');
+  copy.textContent='复制';paste.textContent='粘贴';remove.textContent='删除';
+  for(const button of [copy,paste,remove])button.type='button';
+  copy.onclick=async()=>{
+   const input=remarkTarget;
+   remarkMenu.hidden=true;
+   remarkClipboard=input.value.slice(input.selectionStart,input.selectionEnd)||input.value;
+   try{await navigator.clipboard.writeText(remarkClipboard);}catch{}
+   input.focus();
+  };
+  paste.onclick=async()=>{
+   const input=remarkTarget;remarkMenu.hidden=true;
+   let text=remarkClipboard;
+   try{text=await navigator.clipboard.readText();}catch{}
+   if(text!==undefined){
+    const start=input.selectionStart,end=input.selectionEnd;
+    input.setRangeText(text.replace(/[\r\n]+/g,' ').slice(0,input.maxLength-input.value.length+end-start),start,end,'end');
+    input.dispatchEvent(new Event('input'));
+   }
+   input.focus();
+  };
+  remove.onclick=()=>{
+   const input=remarkTarget;remarkMenu.hidden=true;input.value='';
+   input.dispatchEvent(new Event('input'));input.focus();
+  };
+  remarkMenu.append(copy,paste,remove);d.append(remarkMenu);
+  d.addEventListener('pointerdown',e=>{if(!remarkMenu.contains(e.target))remarkMenu.hidden=true;});
+  d.addEventListener('cancel',e=>{if(!remarkMenu.hidden){e.preventDefault();remarkMenu.hidden=true;remarkTarget.focus();}});
+ }
+ function remarkCell(row,key,index){
+  const input=document.createElement('input');input.type='text';input.maxLength=256;
+  input.setAttribute('aria-label','第 '+(index+1)+' 步备注');
+  input.value=remarks.get(key)||'';
+  input.oninput=()=>remarks.set(key,input.value);
+  input.oncontextmenu=e=>{
+   e.preventDefault();remarkTarget=input;remarkMenu.hidden=false;
+   remarkMenu.style.left=Math.max(0,Math.min(e.clientX,innerWidth-remarkMenu.offsetWidth))+'px';
+   remarkMenu.style.top=Math.max(0,Math.min(e.clientY,innerHeight-remarkMenu.offsetHeight))+'px';
+  };
+  row.insertCell().append(input);
+ }
  function build(){
   const sel=selected();
   if(sendOnly)return {axes:[],rows:[[]]};
@@ -466,14 +527,15 @@ window.openVariableScan=function(api){
    .map(p=>({...p,fixed:implicit[block.name]?.[p.key]??p.value})));
   const columns=[...sel,...fixed];
   const labels=columns.map(a=>{const suffix=a.name.startsWith(a.block)?a.name.slice(a.block.length):'';const match=/^(\d+)_([A-Za-z]+)$/.exec(suffix);return a.gray?'灰阶':match?match[2]+' '+match[1]:a.name.replaceAll('_',' ');});
-  ['测点',...labels].forEach((x,i)=>{const th=document.createElement('th');const a=columns[i-1];th.textContent=i&&labels.filter(n=>n===x).length>1?a.block+'/'+a.name:x;th.title=a?a.block+' / '+a.name+(a.gray?' (DEC)':' (HEX)'):'测点序号';h.append(th);});const tbody=table.createTBody();next.forEach((values,i)=>{const row=tbody.insertRow();row.tabIndex=0;row.setAttribute('aria-selected',String(i===0));const choose=()=>{tbody.querySelectorAll('tr').forEach(r=>r.setAttribute('aria-selected',String(r===row)));};row.onclick=choose;row.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();choose();}};[i+1,...values.map((v,j)=>fmt(sel[j],v)),...fixed.map(a=>a.fixed||'—')].forEach(x=>row.insertCell().textContent=x);});$('#vs-points').replaceChildren(table);$('#vs-copy-points').disabled=false;$('#vs-status').textContent='共 '+next.length+' 个测点 · '+sel.length+' 个参数'+(segmented?' · '+segments.length+' 段':'');return {axes:sel,rows:next};
+  const remarkKeys=sendSeries?next.map((values,i)=>JSON.stringify([sel.map(a=>[a.block,a.name]),values,i])):[];
+  [sendSeries?'步骤':'测点',...labels].forEach((x,i)=>{const th=document.createElement('th');const a=columns[i-1];th.textContent=i&&labels.filter(n=>n===x).length>1?a.block+'/'+a.name:x;th.title=a?a.block+' / '+a.name+(a.gray?' (DEC)':' (HEX)'):'测点序号';h.append(th);});if(sendSeries){const th=document.createElement('th');th.textContent='备注';h.append(th);}const tbody=table.createTBody();next.forEach((values,i)=>{const row=tbody.insertRow();row.tabIndex=0;row.setAttribute('aria-selected',String(i===0));const choose=()=>{tbody.querySelectorAll('tr').forEach(r=>r.setAttribute('aria-selected',String(r===row)));};row.onclick=choose;row.onkeydown=e=>{if(e.target===row&&(e.key==='Enter'||e.key===' ')){e.preventDefault();choose();}};[i+1,...values.map((v,j)=>fmt(sel[j],v)),...fixed.map(a=>a.fixed||'—')].forEach(x=>row.insertCell().textContent=x);if(sendSeries)remarkCell(row,remarkKeys[i],i);});$('#vs-points').replaceChildren(table);$('#vs-copy-points').disabled=false;$('#vs-status').textContent='共 '+next.length+' 个'+(sendSeries?'下发步骤':'测点')+' · '+sel.length+' 个参数'+(segmented?' · '+segments.length+' 段':'');return {axes:sel,rows:next,remarkKeys};
  }
  $('#vs-search').oninput=tree;$('#vs-gray').onchange=e=>{gray.selected=e.target.checked;params();clear();};$('#vs-pattern').onchange=clear;
  window.ElecRenderScriptColumns($('#vs-source .script-module-columns'),source,api.definitions,true);$('#vs-code').onclick=()=>{$('#vs-source').open=!$('#vs-source').open;};
  $('#vs-copy-points').onclick=async()=>{
   const table=$('#vs-points table');
   if(!table)return;
-  const text=Array.from(table.rows,row=>Array.from(row.cells,cell=>cell.textContent).join('\t')).join('\r\n');
+  const text=Array.from(table.rows,row=>Array.from(row.cells,cell=>cell.querySelector('input')?.value??cell.textContent).join('\t')).join('\r\n');
   try{
    await navigator.clipboard.writeText(text);
   }catch{
@@ -486,7 +548,7 @@ window.openVariableScan=function(api){
    finally{buffer.remove();$('#vs-copy-points').focus();}
    if(!copied){$('#vs-status').textContent='无法访问剪贴板，请检查剪贴板权限。';return;}
   }
-  $('#vs-status').textContent='已复制 '+table.tBodies[0].rows.length+' 个测点（含表头）。';
+  $('#vs-status').textContent='已复制 '+table.tBodies[0].rows.length+' 行'+(sendSeries?'下发步骤':'测点')+'（含表头）。';
  };
  $('#vs-generate').onclick=()=>attempt(build);
  $('#vs-save').onclick=()=>attempt(async()=>{
@@ -499,14 +561,31 @@ window.openVariableScan=function(api){
    return;
   }
   const data=build(),time=Math.round(Number(timeInput.value)*timeFactor);if(timeInput.value===''||!timeInput.checkValidity())throw Error('请填写有效的 '+timeLabel+'，最小精度为 1 ms。');
+  if(sendSeries){
+   const modules=[...new Set(data.axes.map(axis=>axis.block))];
+   const steps=data.rows.map((values,index)=>{
+    const fixed=structuredClone(implicit);
+    data.axes.forEach((axis,i)=>{(fixed[axis.block]??={})[axis.name.toUpperCase()]=ElecCode.hex(values[i]);});
+    const remark=remarks.get(data.remarkKeys[index])||'';
+    return ElecCode.scanStep({axes:[],rows:[[]],time,metric:'-',settings:{kind:'send',implicit:fixed,remark}},parsed,fixed,modules);
+   });
+   if(await api.save(steps)!==false)d.close();
+   return;
+  }
   if(sendOnly&&!sendModules.size)throw Error('请至少勾选一个项目 Code 模块。');
+  const remarkInput=$('.vs-step-remark input');
   const options={...data,time,metric:sendOnly?'-':$('#vs-metric').value,pattern:$('#vs-pattern').value,
    applyBest:!applyBest.parentElement.hidden&&applyBest.checked,
-   settings:{kind,script:source,definitions:api.definitions,axes,implicit,chosenModule,mode:segmented?'分段扫描':'同步步进',...(segmented?{segments:segments.map(segment=>({...segment,axes:segmentRows(segment)}))}:{}),pattern:$('#vs-pattern').value}};
+   settings:{kind,...(remarkInput?{remark:remarkInput.value}:{}),script:source,definitions:api.definitions,axes,implicit,chosenModule,mode:segmented?'分段扫描':'同步步进',...(segmented?{segments:segments.map(segment=>({...segment,axes:segmentRows(segment)}))}:{}),pattern:$('#vs-pattern').value}};
   if(await api.save(ElecCode.scanStep(options,parsed,implicit,sendOnly?[...sendModules]:[]))!==false)d.close();
  });
  const maximize=()=>{const full=d.classList.toggle('vs-maximized');$('#vs-maximize').setAttribute('aria-label',full?'还原':'最大化');$('#vs-maximize').title=full?'还原':'最大化';};$('#vs-maximize').onclick=maximize;d.querySelector('header').ondblclick=e=>{if(!e.target.closest('button'))maximize();};
  d.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>d.close());d.onclose=()=>d.remove();
+ if(sendOnly&&typeof saved?.remark==='string'){
+  const label=document.createElement('label');label.className='vs-step-remark';
+  const input=document.createElement('input');input.maxLength=256;input.value=saved.remark;
+  input.setAttribute('aria-label','备注');label.append('备注 ',input);$('.vs-tools').append(label);
+ }
  if(api.saved){
   timeInput.value=api.saved.time/timeFactor;
   if(!sendOnly)$('#vs-metric').value=api.saved.metric;
