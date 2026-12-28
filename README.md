@@ -1,5 +1,15 @@
 # ElecTest2026 Windows x86 试用版
 
+源码提交 `fbdf7aac8bd0a9025e358fc373d939db7d98d9ad`。
+
+包含 Recipe 右键运行与删除、Next、多步骤下发及备注、空行删除、RGB/Gray 按钮修复和暂停时手动测量。已完成交叉编译和压缩包校验，Windows 启动与仪器联机尚未实机验证。
+
+[下载 ZIP](https://raw.githubusercontent.com/yoyo-mical/ElecTest2026/desktop-downloads/ElecTest2026-desktop-trial-fbdf7aa.zip)
+
+---
+
+# ElecTest2026 Windows x86 试用版
+
 源码提交 `cbf34f69b3301c5accb39ad3680407b097b537a5`。
 
 首次启动默认使用流光晶透，修复串口收发日志初始化报错，并更新图案预览和图案库字体。Windows 实机与仪器联机尚未验证。
