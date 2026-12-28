@@ -12,3 +12,5 @@
 #measurement-all-table thead tr:first-child>th:first-child{left:0;z-index:4;background:var(--theme-chrome)}
 
 #code .panel-header #script-sheet-locate{position:static;flex:0 0 auto;width:auto;min-width:max-content;margin-left:12px;padding:2px 9px;white-space:nowrap}
+
+#measurement-all-view .measurement-toolbar{justify-content:flex-end}

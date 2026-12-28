@@ -14,7 +14,7 @@
   view.innerHTML='<div class="measurement-toolbar"><span id="measurement-summary"></span><button type="button" id="measurement-export">导出当前 CSV</button><button type="button" id="measurement-open-original">全部测量组</button></div><div class="measurement-scroll"><table id="measurement-table"><thead></thead><tbody></tbody></table><p id="measurement-empty" hidden>当前曲线暂无样本。</p></div><p class="measurement-note">与当前曲线使用同一组原始点，不包含插值生成的点；</p>';
   const graph=chart.querySelector('.chart-body');graph.after(view);
   legacy.replaceChildren();
-  legacy.innerHTML='<div class="measurement-toolbar"><span>全部测量组 · 参数码值 / 测量值</span><button type="button" id="sheet-export-all">导出全部 CSV</button><button type="button" id="sheet-clear-records">删除全部组</button></div><p class="measurement-note">沿用原版码值／测量值成对列；不同测试组并排保存。所有数值为原始测量值。</p><div class="measurement-scroll"><table id="measurement-all-table"><thead></thead><tbody></tbody></table><p id="measurement-all-empty" hidden>暂无保存记录，新一轮采样将重新记录。</p></div><p class="measurement-note" id="measurement-all-status" role="status"></p>';
+  legacy.innerHTML='<div class="measurement-toolbar"><button type="button" id="sheet-export-all">导出全部 CSV</button><button type="button" id="sheet-clear-records">删除全部组</button></div><div class="measurement-scroll"><table id="measurement-all-table"><thead></thead><tbody></tbody></table><p id="measurement-all-empty" hidden>暂无保存记录，新一轮采样将重新记录。</p></div>';
   function element(tag,text){const e=document.createElement(tag);if(text!==undefined)e.textContent=String(text);return e;}
   function value(group,point){return point.y.toFixed(group.decimals);}
   function parameterValues(point){
@@ -78,7 +78,6 @@
     document.getElementById('measurement-all-empty').hidden=!!groups.length;
     document.getElementById('sheet-export-all').disabled=!!state?.measurementPreview||!groups.length;
     document.getElementById('sheet-clear-records').disabled=!groups.some(g=>edits.canEdit(g.runId));document.getElementById('sheet-clear-records').textContent=state?.busy?'删除已结束组':'删除全部组';
-    document.getElementById('measurement-all-status').textContent=groups.length+' 组 · '+count+' 行；删除会同步到曲线和导出，可撤销。';
     window.dispatchEvent(new Event('electest:sheet-groups'));
   }
   function update(snapshot){records.set(snapshot.runId,structuredClone(snapshot));current=api.snapshot();renderCurrent();renderAll();}
