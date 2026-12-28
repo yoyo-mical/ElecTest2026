@@ -556,6 +556,50 @@
  let copiedStep=null;
  const jumpReference=line=>/^(\s*Goto[ \t]+)(\d+)(?=[ \t])/i.exec(line);
  const singleStep=document.querySelector("#recipe [data-action=step]");
+ let nextPending=false,nextStopped=false,nextEnd=null;
+ const nextStep=document.createElement('button');
+ nextStep.type='button';
+ nextStep.textContent='Next';
+ nextStep.title='运行当前步骤，结束后选中下一步';
+ singleStep.after(nextStep);
+ function updateNextButton(){
+  const source=recipeText();
+  nextStep.disabled=nextPending||!!state?.runningRecipe||singleStep.disabled||
+   !source.split('\n')[selectedLine]?.trim()||
+   (nextEnd?.source===source&&nextEnd.index===selectedLine);
+ }
+ steps.addEventListener('click',()=>{
+  nextEnd=null;
+  updateNextButton();
+ });
+ document.querySelector('#recipe #native-stop').addEventListener('click',()=>{
+  if(nextPending)nextStopped=true;
+ },true);
+ nextStep.onclick=safe(async()=>{
+  if(nextStep.disabled||nextPending||state?.busy)return;
+  window.ElecNormalizeRecipe();
+  const source=recipeText(),index=selectedLine;
+  const lines=source.split('\n');
+  if(!lines[index]?.trim())return;
+  nextPending=true;
+  nextStopped=false;
+  updateNextButton();
+  try{
+   await command('recipe.step');
+   if(nextStopped||recipeText()!==source||selectedLine!==index)return;
+   const next=lines.findIndex((line,i)=>i>index&&line.trim());
+   if(next<0){
+    nextEnd={source,index};
+    return;
+   }
+   const row=steps.rows[next];
+   row?.click();
+   row?.scrollIntoView({block:'nearest'});
+  }finally{
+   nextPending=false;
+   updateNextButton();
+  }
+ });
  function updateStepMenuButtons(){
   const locked=state?.busy||state?.runningRecipe;
   const hasStep=!!recipeText().split('\n')[selectedLine]?.trim();
@@ -733,7 +777,7 @@
  const render=renderRecipe;renderRecipe=function(){
   const source=recipeText();
   if(!stepMenu.hidden&&(state?.busy||state?.runningRecipe||source!==menuRecipe||selectedLine!==menuLine))closeStepMenu();
-  render();const lines=source.split('\n');
+  render();updateNextButton();const lines=source.split('\n');
   const defaultVcomSummary=' · 恢复 Panel 默认 Vcom（未设则保留末点）';
   [...steps.rows].forEach((row,i)=>{
    const scoped=ElecCode.readStep(lines[i]);
@@ -786,7 +830,7 @@
  };
  steps.addEventListener('click',previewPoints);
  steps.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' ')previewPoints();});
- addEventListener('native-state',()=>{updateProjectButtons();previewPoints();});
+ addEventListener('native-state',()=>{updateProjectButtons();previewPoints();updateNextButton();});
  previewPoints();
  addEventListener('native-state',function initial(){
   if(!state?.authorized)return;
