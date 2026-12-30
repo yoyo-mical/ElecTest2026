@@ -836,7 +836,7 @@
    if(scoped&&Array.isArray(scoped.modules)&&Array.isArray(scoped.values)){
     const single=ElecCode.singleScanSummary(scoped);
     row.cells[1].textContent=single?single.name+' 单参数扫描':scoped.metric==='-'?'下发 Code':'参数扫描';
-    row.cells[2].textContent=scoped.metric==='-'&&!scoped.needsCode?ElecCode.downloadSummary(scoped):single?.range??scoped.modules.join(' + ');
+    row.cells[2].textContent=scoped.metric==='-'&&!scoped.needsCode?ElecCode.downloadSummary(scoped):single?.range??[...scoped.modules,...(scoped.patternFrames?[scoped.settings?.pattern||'测试图案']:scoped.gray!=='-'?['图案灰阶']:[])].join(' + ');
     row.cells[3].textContent=single?.spacing??(scoped.metric==='-'?'一次':scoped.values.length+' 点');
     row.cells[5].textContent=displayRecipeTime(scoped.time)+(scoped.metric==='-'?'':' · '+scoped.metric);
     if(scoped.applyBest){

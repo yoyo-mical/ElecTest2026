@@ -852,4 +852,5 @@
 
 #vs-points input[aria-label$="步备注"] {width:100%;min-width:110px;box-sizing:border-box}
 .variable-scan .vs-remark-menu {z-index:5}
-.variable-scan :is(#vs-pattern,.vs-gray)[hidden] {display:none}
+.variable-scan :is(#vs-pattern-group,#vs-pattern) {width:100%;min-width:0;margin-bottom:8px;text-overflow:ellipsis}
+.variable-scan :is(#vs-pattern-group,#vs-pattern,#vs-pattern-axes,.vs-gray)[hidden] {display:none}

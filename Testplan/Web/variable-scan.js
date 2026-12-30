@@ -3,7 +3,7 @@ window.openVariableScan=function(api){
  const d=document.createElement('dialog');d.className='variable-scan';
  d.innerHTML=`<header><strong>参数扫描</strong><span class="vs-project"></span><button id="vs-maximize" aria-label="最大化" title="最大化"></button><button data-close aria-label="关闭参数扫描">关闭</button></header>
  <div class="vs-tools"><label>测量 <select id="vs-metric"><option value="Lv">亮度 Lv</option><option>Flicker</option></select></label><label><span id="vs-time-label">Step Time</span> <input id="vs-time" type="number" min="0" max="1000000" value="300"></label><label hidden><input type="checkbox" id="vs-apply-best">扫描后下发最佳Vcom</label></div>
- <div class="vs-columns"><aside><h3>选择参数</h3><input id="vs-search" placeholder="搜索 Code / 变量" aria-label="搜索 Code / 变量"><div id="vs-tree"></div><h3>图案参数</h3><select id="vs-pattern"><option>纯色灰</option><option>三分之一黑框</option><option>三分之一白框</option></select><label class="vs-gray"><input type="checkbox" id="vs-gray">图案灰阶（DEC）</label></aside>
+ <div class="vs-columns"><aside><h3>选择参数</h3><input id="vs-search" placeholder="搜索 Code / 变量" aria-label="搜索 Code / 变量"><div id="vs-tree"></div><h3>图案参数</h3><select id="vs-pattern-group" aria-label="按可调参数筛选图案"></select><select id="vs-pattern" aria-label="扫描图案"></select><div id="vs-pattern-axes"></div></aside>
  <section><div class="vs-heading"><h3>参数设置</h3><button id="vs-code">查看 Code</button></div><div id="vs-params"></div><button type="button" id="vs-add-segment" hidden>＋ 添加参数表</button><details id="vs-source"><summary>Code 原文（只读）</summary><div class="script-module-columns"></div></details></section>
  <section><div class="vs-heading"><h3>测点表</h3><button id="vs-copy-points" type="button" disabled>复制测点表</button><button id="vs-generate">生成测点表</button></div><div id="vs-points"></div></section></div>
  <footer><span id="vs-status" role="status">选择 Code 变量或图案参数。</span><button data-close>取消</button><button id="vs-save" class="primary">添加到配方</button></footer>`;
@@ -20,11 +20,6 @@ window.openVariableScan=function(api){
   $('#vs-copy-points').textContent='复制下发步骤表';
   $('#vs-points').previousElementSibling.querySelector('h3').textContent='下发步骤表';
   $('#vs-status').textContent='选择要下发的 Code 变量。';
-  for(const selector of ['#vs-pattern','#vs-gray']){
-   const element=$(selector);
-   if(selector==='#vs-pattern')element.previousElementSibling.hidden=true;
-   (selector==='#vs-gray'?element.parentElement:element).hidden=true;
-  }
  }
  let unit=api.timeUnit;
  if(!unit){try{unit=localStorage.getItem('electest.recipe.time-unit');}catch{}}
@@ -165,8 +160,82 @@ window.openVariableScan=function(api){
   // Initialize after the remaining controls and axes have been created.
   queueMicrotask(()=>{if(d.isConnected)switchModule(saved?.axes?.find(a=>a.selected)?.name);});
  }
- const gray={block:'图案',name:'灰阶',gray:true,selected:false,kind:'扫描',start:'64',end:'128',step:'32'};axes.push(gray);
- if(saved?.axes?.some(a=>a.gray))Object.assign(gray,saved.axes.find(a=>a.gray));
+ const patternSelect=$('#vs-pattern'),patternAxes=$('#vs-pattern-axes');
+ const patternGroup=$('#vs-pattern-group');
+ const patterns=new Map(),groups=new Map();
+ let scanPattern=null,patternConfig=null;
+ function registerPattern(entry){
+  const {group}=window.ElecScanPatternParameters(entry);
+  if(!groups.has(group))groups.set(group,[]);
+  groups.get(group).push(entry);
+  patterns.set(entry.id,entry);
+ }
+ function showPatterns(selection=''){
+  patternSelect.replaceChildren(new Option('选择测试图案',''));
+  for(const [group,entries] of groups){
+   if(patternGroup.value&&patternGroup.value!==group)continue;
+   const options=document.createElement('optgroup');
+   options.label=group;
+   options.append(...entries.map(entry=>new Option(entry.label,entry.id)));
+   patternSelect.append(options);
+  }
+  if([...patternSelect.options].some(option=>option.value===selection))patternSelect.value=selection;
+ }
+ if(kind==='multi'){
+  window.ElecScanPatterns().forEach(registerPattern);
+  let initialPattern=saved?.patternPreset;
+  if(!initialPattern&&saved?.axes?.some(axis=>axis.gray)){
+   const legacy=saved.pattern||'纯色灰';
+   const code=({'纯色灰':'00','三分之一黑框':'01','三分之一白框':'07'})[legacy]||'00';
+   initialPattern={id:'legacy:'+code,label:legacy,code,frame:'AA 02 00 '+code+
+    (code==='00'?' 00 40 00 40 00 40':' 00 40')+' 0F 00 12 48'};
+  }
+  if(initialPattern&&!patterns.has(initialPattern.id))registerPattern(initialPattern);
+  patternGroup.append(new Option('全部可调参数',''),...[...groups.keys()].map(group=>new Option(group)));
+  showPatterns(initialPattern?.id);
+  setPattern(saved?.axes,initialPattern);
+  patternGroup.onchange=()=>{
+   const previous=patternSelect.value;
+   showPatterns(previous);
+   if(patternSelect.value!==previous)patternSelect.onchange();
+  };
+ }else{
+  for(const element of [patternGroup.previousElementSibling,patternGroup,patternSelect,patternAxes])element.hidden=true;
+ }
+ function setPattern(previous=[],snapshot){
+  const entry=patterns.get(patternSelect.value);
+  scanPattern=snapshot??entry??null;
+  patternConfig=scanPattern?window.ElecScanPatternParameters(scanPattern):null;
+  for(let i=axes.length-1;i>=0;i--)if(axes[i].gray)axes.splice(i,1);
+  patternAxes.replaceChildren();
+  for(const parameter of patternConfig?.parameters??[]){
+   const name=scanPattern.id.startsWith('legacy:')&&parameter.label==='背景灰阶'?'灰阶':parameter.label;
+   const prior=previous.find(axis=>axis.gray&&axis.name===name);
+   const axis={block:prior?.block??'图案',name,selected:false,kind:'扫描',start:String(parameter.value),
+    end:String(parameter.max),step:'1',gray:true};
+   Object.assign(axis,prior,{patternField:parameter.label,max:parameter.max});
+   axes.push(axis);
+   const label=document.createElement('label');
+   label.className='vs-gray';
+   const check=document.createElement('input');
+   check.type='checkbox';check.checked=axis.selected;
+   const values=parameter.choices?parameter.choices.map((value,i)=>i+' '+value).join(' / '):'0–'+parameter.max;
+   label.append(check,name+'（DEC · '+values+'）');
+   check.onchange=()=>{
+    axis.selected=check.checked;
+    if(check.checked){
+     for(const control of patternAxes.querySelectorAll('input')){
+      const other=axes.find(item=>item.gray&&item.patternField===control.dataset.field);
+      if(other===axis||!other||scanPattern.code!=='00')continue;
+      if(axis.patternField==='灰阶'||other.patternField==='灰阶')other.selected=control.checked=false;
+     }
+    }
+    params();clear();
+   };
+   check.dataset.field=parameter.label;
+   patternAxes.append(label);
+  }
+ }
  let sendType,serialHex;
  if(sendOnly){
   $('#vs-generate').hidden=true;
@@ -266,7 +335,7 @@ window.openVariableScan=function(api){
   return axis;
   function absoluteValue(value){return Number.isInteger(value)&&value>=0&&value<=255?fmt(axis,value):'';}
  }
- function number(a,s){const v=String(s).trim();if(!(a.gray?/^-?\d+$/:/^-?(?:0x)?[\da-f]+$/i).test(v))throw Error(a.name+'：请填写'+(a.gray?'十进制':'HEX')+'数值');const n=parseInt(v,a.gray?10:16);if(!Number.isSafeInteger(n)||n<0||n>255)throw Error(a.name+'：数值超出配置范围');return n;}
+ function number(a,s){const v=String(s).trim();if(!(a.gray?/^-?\d+$/:/^-?(?:0x)?[\da-f]+$/i).test(v))throw Error(a.name+'：请填写'+(a.gray?'十进制':'HEX')+'数值');const n=parseInt(v,a.gray?10:16);if(!Number.isSafeInteger(n)||n<0||n>(a.max??255))throw Error(a.name+'：数值超出配置范围');return n;}
  function clear(){$('#vs-points').replaceChildren();$('#vs-copy-points').disabled=true;$('#vs-status').textContent='配置已变化，请生成'+(sendSeries?'下发步骤表':'测点表')+'。';}
  async function attempt(fn){try{await fn();}catch(e){$('#vs-status').textContent=e.message;}}
  function tree(){
@@ -526,11 +595,17 @@ window.openVariableScan=function(api){
    .filter(p=>!sel.some(axis=>!axis.gray&&axis.block===block.name&&axis.name===p.name))
    .map(p=>({...p,fixed:implicit[block.name]?.[p.key]??p.value})));
   const columns=[...sel,...fixed];
-  const labels=columns.map(a=>{const suffix=a.name.startsWith(a.block)?a.name.slice(a.block.length):'';const match=/^(\d+)_([A-Za-z]+)$/.exec(suffix);return a.gray?'灰阶':match?match[2]+' '+match[1]:a.name.replaceAll('_',' ');});
+  const labels=columns.map(a=>{const suffix=a.name.startsWith(a.block)?a.name.slice(a.block.length):'';const match=/^(\d+)_([A-Za-z]+)$/.exec(suffix);return a.gray?a.name:match?match[2]+' '+match[1]:a.name.replaceAll('_',' ');});
   const remarkKeys=sendSeries?next.map((values,i)=>JSON.stringify([sel.map(a=>[a.block,a.name]),values,i])):[];
   [sendSeries?'步骤':'测点',...labels].forEach((x,i)=>{const th=document.createElement('th');const a=columns[i-1];th.textContent=i&&labels.filter(n=>n===x).length>1?a.block+'/'+a.name:x;th.title=a?a.block+' / '+a.name+(a.gray?' (DEC)':' (HEX)'):'测点序号';h.append(th);});if(sendSeries){const th=document.createElement('th');th.textContent='备注';h.append(th);}const tbody=table.createTBody();next.forEach((values,i)=>{const row=tbody.insertRow();row.tabIndex=0;row.setAttribute('aria-selected',String(i===0));const choose=()=>{tbody.querySelectorAll('tr').forEach(r=>r.setAttribute('aria-selected',String(r===row)));};row.onclick=choose;row.onkeydown=e=>{if(e.target===row&&(e.key==='Enter'||e.key===' ')){e.preventDefault();choose();}};[i+1,...values.map((v,j)=>fmt(sel[j],v)),...fixed.map(a=>a.fixed||'—')].forEach(x=>row.insertCell().textContent=x);if(sendSeries)remarkCell(row,remarkKeys[i],i);});$('#vs-points').replaceChildren(table);$('#vs-copy-points').disabled=false;$('#vs-status').textContent='共 '+next.length+' 个'+(sendSeries?'下发步骤':'测点')+' · '+sel.length+' 个参数'+(segmented?' · '+segments.length+' 段':'');return {axes:sel,rows:next,remarkKeys};
  }
- $('#vs-search').oninput=tree;$('#vs-gray').onchange=e=>{gray.selected=e.target.checked;params();clear();};$('#vs-pattern').onchange=clear;
+ $('#vs-search').oninput=tree;
+ patternSelect.onchange=()=>{
+  setPattern();
+  for(const segment of segments)
+   segment.axes=[...segment.axes.filter(axis=>!axis.gray),...axes.filter(axis=>axis.gray).map(axis=>({...axis}))];
+  params();clear();
+ };
  window.ElecRenderScriptColumns($('#vs-source .script-module-columns'),source,api.definitions,true);$('#vs-code').onclick=()=>{$('#vs-source').open=!$('#vs-source').open;};
  $('#vs-copy-points').onclick=async()=>{
   const table=$('#vs-points table');
@@ -574,9 +649,9 @@ window.openVariableScan=function(api){
   }
   if(sendOnly&&!sendModules.size)throw Error('请至少勾选一个项目 Code 模块。');
   const remarkInput=$('.vs-step-remark input');
-  const options={...data,time,metric:sendOnly?'-':$('#vs-metric').value,pattern:$('#vs-pattern').value,
+  const options={...data,time,metric:sendOnly?'-':$('#vs-metric').value,patternConfig,
    applyBest:!applyBest.parentElement.hidden&&applyBest.checked,
-   settings:{kind,...(remarkInput?{remark:remarkInput.value}:{}),script:source,definitions:api.definitions,axes,implicit,chosenModule,mode:segmented?'分段扫描':'同步步进',...(segmented?{segments:segments.map(segment=>({...segment,axes:segmentRows(segment)}))}:{}),pattern:$('#vs-pattern').value}};
+   settings:{kind,...(remarkInput?{remark:remarkInput.value}:{}),script:source,definitions:api.definitions,axes,implicit,chosenModule,mode:segmented?'分段扫描':'同步步进',...(segmented?{segments:segments.map(segment=>({...segment,axes:segmentRows(segment)}))}:{}),pattern:scanPattern?.label,patternPreset:scanPattern??undefined}};
   if(await api.save(ElecCode.scanStep(options,parsed,implicit,sendOnly?[...sendModules]:[]))!==false)d.close();
  });
  const maximize=()=>{const full=d.classList.toggle('vs-maximized');$('#vs-maximize').setAttribute('aria-label',full?'还原':'最大化');$('#vs-maximize').title=full?'还原':'最大化';};$('#vs-maximize').onclick=maximize;d.querySelector('header').ondblclick=e=>{if(!e.target.closest('button'))maximize();};
@@ -589,9 +664,7 @@ window.openVariableScan=function(api){
  if(api.saved){
   timeInput.value=api.saved.time/timeFactor;
   if(!sendOnly)$('#vs-metric').value=api.saved.metric;
-  if(saved)$('#vs-pattern').value=saved.pattern;
  }
- $('#vs-gray').checked=gray.selected;
  $('#vs-save').textContent=(api.saved||api.serialHex!=null)?'保存修改':'添加到配方';
  tree();params();document.body.append(d);d.showModal();
 };

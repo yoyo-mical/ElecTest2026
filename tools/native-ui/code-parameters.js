@@ -98,7 +98,7 @@ window.ElecCode = (() => {
    return {module:block.name,values};
   });
  }
- function scanStep({axes,rows,time,metric,pattern,settings,applyBest}, parsed, implicit, fixed = []) {
+ function scanStep({axes,rows,time,metric,patternConfig,settings,applyBest}, parsed, implicit, fixed = []) {
   const selected = new Set([...axes.filter(a=>!a.gray).map(a=>a.block),...fixed]);
   const modules = parsed.blocks.filter(b=>selected.has(b.name));
   const parameters = [];
@@ -120,11 +120,15 @@ window.ElecCode = (() => {
    return sum+(sample.length+1)/2;
   },0);
   if(byteLength>1024)throw Error('单点 Code 最多 512 字。');
-  const gray = axes.findIndex(a=>a.gray);
-  const values = rows.map(row=>parameters.map(p=>p.axis<0?p.fixed:validate(p.parameter,hex(row[p.axis]))).join('')+(gray<0?'':hex(row[gray])));
-  const data = {modules:modules.map(m=>m.name), labels:parameters.map(p=>p.parameter.block+'/'+p.parameter.name),
-   template, values, gray:gray<0?'-':({'纯色灰':'00','三分之一黑框':'01','三分之一白框':'07'})[pattern],
-   settings};
+  const patternAxes=axes.flatMap((axis,index)=>axis.gray?[{axis,index}]:[]);
+  const values=rows.map(row=>parameters.map(p=>p.axis<0?p.fixed:validate(p.parameter,hex(row[p.axis]))).join(''));
+  const data={modules:modules.map(m=>m.name),labels:parameters.map(p=>p.parameter.block+'/'+p.parameter.name),
+   template,values,gray:'-',settings};
+  if(patternAxes.length){
+   data.patternLabels=patternAxes.map(({axis})=>axis.name);
+   data.patternValues=rows.map(row=>patternAxes.map(({index})=>row[index]));
+   data.patternFrames=rows.map(row=>patternConfig.makeFrame(patternAxes.map(({axis,index})=>[axis.patternField,row[index]])));
+  }
   if(applyBest)data.applyBest=true;
   if (JSON.stringify(data).length>250000) throw Error('扫描数据过长，请缩小测点范围。');
   return 'ScopedScan '+time+' '+metric+' '+encode(data);
@@ -200,7 +204,7 @@ window.ElecCode = (() => {
    const first=scan.rows[0]?.[0],last=scan.rows.at(-1)?.[0];
    return [first,last].every(Number.isInteger)?hex(first)+' → '+hex(last):'';
   }
-  if(scan.gray!=='-'||!Array.isArray(scan.labels)||!Array.isArray(scan.values))return '';
+  if(scan.gray!=='-'||scan.patternFrames||!Array.isArray(scan.labels)||!Array.isArray(scan.values))return '';
   let column=0;
   if(Array.isArray(scan.settings?.axes)){
    const axes=scan.settings.axes.filter(axis=>axis?.selected&&!axis.gray);
@@ -231,9 +235,9 @@ window.ElecCode = (() => {
   if(scoped?.metric==='-')return null;
   if(Array.isArray(scoped?.labels)&&Array.isArray(scoped.values)){
    const gray=scoped.gray!=='-';
-   return {labels:[...scoped.labels,...(gray?['灰阶'] : [])],rows:scoped.values.map(value=>[
+   return {labels:[...scoped.labels,...(gray?['灰阶']:scoped.patternLabels??[])],rows:scoped.values.map((value,index)=>[
     ...scoped.labels.map((_,i)=>value.slice(i*2,i*2+2)),
-    ...(gray?[parseInt(value.slice(-2),16)]:[])
+    ...(gray?[parseInt(value.slice(-2),16)]:scoped.patternValues?.[index]??[])
    ])};
   }
   const scan=readLegacyScan(line.trim());

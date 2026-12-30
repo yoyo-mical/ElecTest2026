@@ -134,6 +134,9 @@ namespace Testplan {
             [DataMember(Name="template")] public string[] template;
             [DataMember(Name="values")] public string[] values;
             [DataMember(Name="gray")] public string gray;
+            [DataMember(Name="patternFrames")] public string[] patternFrames;
+            [DataMember(Name="patternLabels")] public string[] patternLabels;
+            [DataMember(Name="patternValues")] public int[][] patternValues;
             [DataMember(Name="applyBest")] public bool applyBest;
             [DataMember(Name="needsCode")] public bool needsCode;
         }
@@ -152,6 +155,13 @@ namespace Testplan {
                scan.values.Length<1 || scan.values.Length>4096)
                 throw new InvalidOperationException("模块扫描内容无效。");
             bool gray=scan.gray!="-";
+            bool pattern=scan.patternFrames!=null;
+            if(pattern&&(gray||scan.patternFrames.Length!=scan.values.Length||scan.patternLabels==null||
+                scan.patternLabels.Length<1||scan.patternLabels.Length>8||scan.patternLabels.Any(string.IsNullOrWhiteSpace)||
+                scan.patternValues==null||scan.patternValues.Length!=scan.values.Length||
+                scan.patternValues.Any(row=>row==null||row.Length!=scan.patternLabels.Length||row.Any(value=>value<0||value>65535))||
+                scan.patternFrames.Any(frame=>frame==null||!Regex.IsMatch(frame,@"\AAA02(?:00[0-9A-F]{2}){2,4}0F001248\z"))))
+                throw new InvalidOperationException("图案扫描指令或测点值无效。");
             applyBest=scan.applyBest;
             var vcomColumns=scan.labels.Select((label,index)=>new {label,index})
                 .Where(column=>column.label.StartsWith("VCOM/",StringComparison.OrdinalIgnoreCase)).ToArray();
@@ -161,9 +171,9 @@ namespace Testplan {
             int columns=scan.labels.Length+(gray?1:0);
             if(scan.values.Any(row=>row==null||row.Length!=columns*2||!Regex.IsMatch(row,@"\A[0-9A-F]*\z")) ||
                scan.template.Any(line=>line==null||!Regex.IsMatch(line,@"\A(?:[0-9A-Fa-f ]|@[0-9]{1,3}@)+\z")) ||
-               scan.template.Sum(line=>line.Length)>8192 || (scan.template.Length==0&&!gray))
+               scan.template.Sum(line=>line.Length)>8192 || (scan.template.Length==0&&!gray&&!pattern))
                 throw new InvalidOperationException("模块指令或测点值无效。");
-            if(metric=="-"&&(scan.values.Length!=1||gray))
+            if(metric=="-"&&(scan.values.Length!=1||gray||pattern))
                 throw new InvalidOperationException("下发 Code 只支持一组值。");
             Func<string,byte[]> compileCode=row=>{
                 var hex=string.Concat(scan.template.Select(line=>{
@@ -187,12 +197,15 @@ namespace Testplan {
                     restoreVcom=compileCode(new string(lastRow));
                 }
             }
-            return scan.values.Select(row=>{
+            return scan.values.Select((row,index)=>{
                 var data=new List<byte[]>();
                 if(scan.template.Length>0)data.Add(compileCode(row));
                 if(gray)data.Add(PatternFrame(scan.gray,row.Substring(row.Length-2)));
+                if(pattern)data.Add(SerialPayload.Parse(scan.patternFrames[index],"HEX","none"));
                 var parameters=string.Join(" / ",scan.labels.Select((label,i)=>label+"="+row.Substring(i*2,2)));
                 if(gray)parameters+=(parameters.Length==0?"":" / ")+"灰阶="+Convert.ToInt32(row.Substring(row.Length-2),16);
+                if(pattern)parameters=string.Join(" / ",new[]{parameters}.Where(value=>value.Length>0)
+                    .Concat(scan.patternLabels.Select((label,column)=>label+"="+scan.patternValues[index][column])));
                 var vcomValues=scan.applyBest?vcomColumns.ToDictionary(column=>column.label.ToUpperInvariant(),
                     column=>row.Substring(column.index*2,2)):null;
                 return new ScanFrame {Data=data,Parameters=parameters,VcomValues=vcomValues};

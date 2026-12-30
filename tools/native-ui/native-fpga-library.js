@@ -82,6 +82,51 @@ for(const code of ['15','16','17','18','19','1A','1B','1C','4B','4C','9C','9F','
 for(const code of ['64','65','66','67'])labels[code]=['外围图案灰阶','中心窗灰阶'];
 const hex=n=>n.toString(16).toUpperCase().padStart(2,'0');
 const normalizeFrame=frame=>frame.replace(/\s+/g,' ').toUpperCase();
+function patternParameters(row){
+ const frame=normalizeFrame(row.frame);
+ const tokens=frame.split(' ');
+ const valid=/^AA 02(?: [A-F0-9]{2})+ 0F 00 12 48$/.test(frame)&&tokens[3]===row.code&&(tokens.length-8)%2===0;
+ const pending=row.yellow||!valid||['25','27','A3','1F','5A','A5','3E','42','C9','CA'].includes(row.code);
+ const params=valid?tokens.slice(4,-4).filter((_,i)=>i%2===1).map(v=>parseInt(v,16)):[];
+ const solid=row.code==='00',parameters=[];
+ function number(label,value,max,apply){
+  const parameter={label,value,max,apply};parameters.push(parameter);return parameter;
+ }
+ if(solid&&params.length===3){
+  const channel={12:0,13:1,14:2}[row.row];
+  if(channel===undefined)number('灰阶',params[0],255,(b,v)=>b.fill(v));
+  ['R','G','B'].forEach((label,i)=>{
+   number(label,params[i],255,(b,v)=>b[i]=v).scan=channel===undefined||channel===i;
+  });
+ }
+ if(!pending){
+  if(['6B','6C','81','84','A6','A8'].includes(row.code)&&params.length===3){
+   const window=['6B','6C'].includes(row.code),mask=window?15:['81','84'].includes(row.code)?3:255;
+   number('背景灰阶',params[0],255,(b,v)=>b[0]=v);
+   if(window){const color=number('窗口颜色',(params[1]>>7)&1,1,(b,v)=>{b[1]=(b[1]&127)|(v<<7);});color.choices=['黑色','白色'];}
+   number(window?(row.code==='6B'?'窗口垂直起点':'窗口水平起点'):row.code==='A6'?'行分界':row.code==='A8'?'列分界':row.code==='81'?'红框边长':'红框宽度',((params[1]&mask)<<8)|params[2],(mask<<8)|255,(b,v)=>{b[1]=(b[1]&~mask)|(v>>8);b[2]=v&255;});
+  }else if(['51','73','4F'].includes(row.code)&&params.length===3){
+   number('背景灰阶',params[0],255,(b,v)=>b[0]=v);
+   for(const [label,index,shift] of [['上边线颜色',1,4],['下边线颜色',1,0],['左边线颜色',2,4],['右边线颜色',2,0]]){
+    number(label+'（0–7）',(params[index]>>shift)&7,7,(b,v)=>b[index]=(b[index]&~(7<<shift))|(v<<shift));
+   }
+  }else if(!solid){
+   const channel={103:0,104:1,105:2,108:0,109:1,110:2,113:0,118:0,119:1,120:2}[row.row];
+   params.forEach((v,i)=>{
+    const label=labels[row.code]?.[i];
+    if(channel!==undefined){if(i===channel)number('灰阶',v,255,(b,n)=>b[i]=n);}
+    else if(label)number(label,v,255,(b,n)=>b[i]=n);
+   });
+  }
+ }
+ const unverified=params.length>0&&!solid&&!['6B','6C','81','84','A6','A8','51','73','4F'].includes(row.code)&&params.length>(labels[row.code]?.length||0);
+ if(unverified){parameters.length=0;}
+
+ function makeFrame(bytes){
+  return ['AA','02',...tokens.slice(2,-4).map((v,i)=>i>=2&&i%2?hex(bytes[(i-3)/2]):v),'0F','00','12','48'].join(' ');
+ }
+ return {frame,valid,pending,params,parameters,unverified,makeFrame};
+}
 const crosstalkWindows={
  '01':[[33.33,33.33,33.33,33.33]],'07':[[33.33,33.33,33.33,33.33]],
  '02':[[0,33.33,75,33.33],[75,33.33,0,33.33]],
@@ -148,14 +193,10 @@ function show(entry){
   preview.append(description,tile,caption);
  }else if(row.image){const img=new Image();img.src=row.image;img.alt=row.name;preview.append(img);}else if(row.swatch){const swatch=document.createElement('div');swatch.className='fpga-solid';swatch.style.background=row.swatch;if(swatch.style.backgroundImage.startsWith('url('))swatch.style.backgroundSize='contain';preview.append(swatch);}
  const note=document.createElement('small');note.textContent=row.code==='80'?'背景色由设备固件设置，可调整中心窗 RGB。':row.note||'';note.hidden=!note.textContent||!!row.reloadPreview;details.append(note);
- const frame=normalizeFrame(row.frame);
- const tokens=frame.split(' ');
- const valid=/^AA 02(?: [A-F0-9]{2})+ 0F 00 12 48$/.test(frame)&&tokens[3]===row.code&&(tokens.length-8)%2===0;
- const pending=row.yellow||!valid||['25','27','A3','1F','5A','A5','3E','42','C9','CA'].includes(row.code);
+ const {frame,valid,pending,params,parameters,unverified,makeFrame}=patternParameters(row);
  const form=document.createElement('div');form.className='fpga-params';details.append(form);
  const out=document.createElement('code');details.append(out);
  const status=document.createElement('small');details.append(status);
- const params=valid?tokens.slice(4,-4).filter((_,i)=>i%2===1).map(v=>parseInt(v,16)):[];
  const controls=[];
  const solid=row.code==='00';
  let grayInput,useGray=false,saveButton;
@@ -188,9 +229,6 @@ function show(entry){
   }
   return bytes;
  }
- function makeFrame(bytes){
-  return ['AA','02',...tokens.slice(2,-4).map((v,i)=>i>=2&&i%2?hex(bytes[(i-3)/2]):v),'0F','00','12','48'].join(' ');
- }
  function update(){
   const bytes=adjustedBytes(useGray);
   if(saveButton)saveButton.disabled=!bytes;
@@ -199,28 +237,15 @@ function show(entry){
   if(solid)preview.style.setProperty("--solid","rgb("+bytes.join(",")+")");
   out.textContent=valid?makeFrame(bytes):row.frame||'资料未提供可用示例帧';
  }
- if(!pending){
-  if(['6B','6C','81','84','A6','A8'].includes(row.code)&&params.length===3){
-   const window=['6B','6C'].includes(row.code),mask=window?15:['81','84'].includes(row.code)?3:255;
-   number('背景灰阶',params[0],255,(b,v)=>b[0]=v);
-   if(window){const label=document.createElement('label');label.textContent='窗口颜色';const color=document.createElement('select');color.add(new Option('黑色','0'));color.add(new Option('白色','128'));color.value=String(params[1]&128);color.onchange=()=>{params[1]=(params[1]&127)|Number(color.value);update();};label.append(color);form.append(label);}
-   number(window?(row.code==='6B'?'窗口垂直起点':'窗口水平起点'):row.code==='A6'?'行分界':row.code==='A8'?'列分界':row.code==='81'?'红框边长':'红框宽度',((params[1]&mask)<<8)|params[2],(mask<<8)|255,(b,v)=>{b[1]=(b[1]&~mask)|(v>>8);b[2]=v&255;});
-  }else if(['51','73','4F'].includes(row.code)&&params.length===3){
-   number('背景灰阶',params[0],255,(b,v)=>b[0]=v);
-   for(const [label,index,shift] of [['上边线颜色',1,4],['下边线颜色',1,0],['左边线颜色',2,4],['右边线颜色',2,0]]){
-    number(label+'（0–7）',(params[index]>>shift)&7,7,(b,v)=>b[index]=(b[index]&~(7<<shift))|(v<<shift));
-   }
-  }else if(!solid){
-   const channel={103:0,104:1,105:2,108:0,109:1,110:2,113:0,118:0,119:1,120:2}[row.row];
-   params.forEach((v,i)=>{
-    const label=labels[row.code]?.[i];
-    if(channel!==undefined){if(i===channel)number('灰阶',v,255,(b,n)=>b[i]=n);}
-    else if(label)number(label,v,255,(b,n)=>b[i]=n);
-   });
+ if(!pending&&!solid){
+  for(const parameter of parameters){
+   const {label,value,max,apply,choices}=parameter;
+   if(!choices){number(label,value,max,apply);continue;}
+   const field=document.createElement('label');field.textContent=label;
+   const color=document.createElement('select');color.append(...choices.map((name,i)=>new Option(name,String(i))));
+   color.value=String(value);color.onchange=()=>{apply(params,Number(color.value));update();};field.append(color);form.append(field);
   }
  }
- const unverified=params.length>0&&!solid&&!['6B','6C','81','84','A6','A8','51','73','4F'].includes(row.code)&&params.length>(labels[row.code]?.length||0);
- if(unverified){form.replaceChildren();controls.length=0;}
  status.textContent=pending||unverified?'待确认 · 查看资料示例':controls.length?'':'固定画面';
  const button=document.createElement('button');
  button.type='button';button.textContent='应用到设备';
@@ -321,6 +346,29 @@ const flickerCards=flickerRows.map(row=>{
  return {id:'fpga:'+row.row,card,row,label,category:'Flicker 和重载'};
 });
 const cards=new Map();
+ function scanPattern(entry){
+  const {id,label,row}=entry;
+  const {code,frame}=row;
+  return {id,label,code,frame,row:row.row,yellow:row.yellow};
+ }
+ window.ElecScanPatterns=()=>[...cards.values()].map(scanPattern).filter(pattern=>window.ElecScanPatternParameters(pattern).parameters.length);
+ window.ElecScanPatternParameters=pattern=>{
+  const config=patternParameters(pattern);
+  const parameters=config.pending||config.unverified?[]:config.parameters.filter(parameter=>parameter.scan!==false);
+  const group=pattern.code==='00'?'纯色 / RGB':parameters.some(p=>p.label.includes('灰阶'))?
+   (parameters.every(p=>p.label.includes('灰阶'))?'灰阶':'灰阶与其他参数'):
+   (parameters.some(p=>/[RGB]/.test(p.label))?'RGB 通道':'其他参数');
+  return {group,parameters,makeFrame(values){
+   const bytes=[...config.params];
+   for(const [label,value] of values){
+    const parameter=parameters.find(item=>item.label===label);
+    if(!parameter||!Number.isInteger(value)||value<0||value>parameter.max)throw Error('图案参数无效：'+label);
+    parameter.apply(bytes,value);
+   }
+   return config.makeFrame(bytes).replace(/ /g,'');
+  }};
+ };
+
 function registerCard(entry){
  cards.set(entry.id,entry);
  entry.card.dataset.patternId=entry.id;

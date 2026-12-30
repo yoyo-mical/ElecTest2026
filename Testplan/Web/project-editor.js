@@ -458,7 +458,7 @@ window.openProjectEditor=function(api){
   const step=ElecCode.readStep(line);
   if(step&&Array.isArray(step.modules)&&Array.isArray(step.values)){
    const type=step.metric==='-'?'下发 Code':'参数扫描';
-   const subject=[...step.modules,...(step.gray!=='-'?['图案灰阶']:[])].join(' + ');
+   const subject=[...step.modules,...(step.patternFrames?[step.settings?.pattern||'测试图案']:step.gray!=='-'?['图案灰阶']:[])].join(' + ');
    if(step.needsCode)return [type,[subject,ElecCode.singleScanCodeRange(step),'待补齐 Code'].filter(Boolean).join(' · ')];
    if(step.metric==='-')return [type,ElecCode.downloadSummary(step)];
    const setting=scanWritebackText(step);
@@ -512,7 +512,7 @@ window.openProjectEditor=function(api){
   const settings=scan?.settings;
   const configuration=settings?.mode||legacy?.mode;
   const mode=configuration==='自动遍历'?'指定组合':configuration;
-  const pattern=(scan&&scan.gray!=='-'||legacy?.axes.some(axis=>axis.endsWith('灰阶')))?(settings?.pattern||legacy?.pattern):'';
+  const pattern=(scan&&(scan.gray!=='-'||scan.patternFrames)||legacy?.axes.some(axis=>axis.endsWith('灰阶')))?(settings?.pattern||legacy?.pattern):'';
   const time=scan?.time??legacy.delay;
   const metric=scan?.metric??legacy.metric;
   const rows=[
@@ -525,14 +525,14 @@ window.openProjectEditor=function(api){
   if(mode)rows.push(['配置方式',mode,'']);
   if(pattern)rows.push(['图案',pattern,'']);
   const axes=settings?.axes?.filter(axis=>axis.selected)||[];
-  const active=new Set(axes.map(axis=>axis.gray?'灰阶':axis.block+'/'+axis.name));
+  const active=new Set(axes.map(axis=>axis.gray?axis.name:axis.block+'/'+axis.name));
   const parameterTables=mode==='分段扫描'&&settings?.segments?.length?settings.segments:[axes];
   parameterTables.forEach((table,index)=>{
    const tableMode=Array.isArray(table)?(mode==='分段扫描'?'按行嵌套':mode):table.mode;
    const parameters=tableMode==='指定组合'?axes:Array.isArray(table)?table:table.axes;
    if(mode==='分段扫描')rows.push(['参数表 '+(index+1),tableMode,'']);
    for(const axis of parameters){
-    const name=axis.gray?'灰阶':axis.block+'/'+axis.name;
+    const name=axis.gray?axis.name:axis.block+'/'+axis.name;
     let value=axis.start+' → '+axis.end+' · 步长 '+axis.step;
     if(axis.kind==='固定')value=axis.start;
     if(axis.kind==='序列')value=axis.sequence;
