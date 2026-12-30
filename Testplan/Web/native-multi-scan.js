@@ -182,11 +182,9 @@
  const recipe=document.querySelector('#recipe');
  const workspace=recipe.querySelector('.recipe-workspace');
  const context=document.createElement('div');context.className='lab-context';
- context.innerHTML='<label>测试项目 <select id="lab-test" disabled></select></label><button type="button" id="lab-reload">重新载入测试</button>';
- const testMenu=dropdown('测试操作');
- testMenu.menu.append(...context.querySelectorAll('button'));
- testMenu.menu.addEventListener('click',event=>{if(event.target.closest('button'))testMenu.close();});
- context.append(testMenu.host);
+ context.innerHTML='<label>测试项目 <select id="lab-test" disabled></select></label>';
+ const addStepMenu=dropdown('添加步骤');
+ context.append(addStepMenu.host);
  recipe.querySelector('.panel-header h2').after(context);
  const points=document.createElement('section');points.className='lab-points';
  points.innerHTML='<b>当前步骤测点表</b><div id="lab-result"></div>';
@@ -231,7 +229,6 @@
   }
   toggleTests();
  };
- const reload=testMenu.menu.querySelector('#lab-reload');
  const productTests=()=>catalog[product.value]||(product.value===sampleName?{[sampleTest]:sample}:{});
  let activeRefs=[];
  function moduleAxes(body){
@@ -273,10 +270,9 @@
   }
   picker.button.disabled=locked;
   testsPicker.button.textContent=test.value||'选择测试项目';testsPicker.button.disabled=locked||!Object.keys(productTests()).length;
-  if(locked){picker.close();testsPicker.close();projectMenu.close();testMenu.close();codeMenu.close();}
+  if(locked){picker.close();testsPicker.close();projectMenu.close();addStepMenu.close();codeMenu.close();}
   codePicker.disabled=locked;
-  reload.disabled=locked||!test.value;
-  product.disabled=locked;test.disabled=locked||!product.value;projectMenu.button.disabled=locked;testMenu.button.disabled=locked;
+  product.disabled=locked;test.disabled=locked||!product.value;projectMenu.button.disabled=locked;addStepMenu.button.disabled=locked;
  }
  function loadTests(){
   test.replaceChildren(new Option('选择测试项目',''),...Object.keys(productTests()).map(name=>new Option(name)));
@@ -323,7 +319,6 @@
   return true;
  }
  test.onchange=async()=>{const name=test.value;test.value=loadedTest;await requestTest(name);updateProjectButtons();};
- reload.onclick=()=>requestTest(test.value);
  function choose(title){
   const dialog=document.createElement('dialog');dialog.className='lab-choice';
   const heading=document.createElement('h2');heading.textContent=title;
@@ -632,6 +627,26 @@
   updateStepMenuButtons();
   notify('已复制第 '+(selectedLine+1)+' 步。');
  });
+ function insertRecipeSteps(source,lines,index,insertedRuns,count,runs=recipeRuns()){
+  const changes=[];
+  let offset=0;
+  lines.forEach((line,i)=>{
+   if(i===index)changes.push({start:offset,end:offset,runs:[...insertedRuns,{text:'\n'}]});
+   const jump=jumpReference(line);
+   if(jump&&Number(jump[2])>index)
+    changes.push({start:offset+jump[1].length,end:offset+jump[0].length,text:String(Number(jump[2])+count)});
+   offset+=line.length+1;
+  });
+  if(index===lines.length)changes.push({start:source.length,end:source.length,
+   runs:[...(source?[{text:'\n'}]:[]),...insertedRuns]});
+  renderRichText(replaceRecipeRanges(runs,changes));
+  recipeDirty=true;
+  selectedLine=index;
+  rawSelection={selectionStart:recipeText().split('\n').slice(0,index).reduce((sum,line)=>sum+line.length+1,0),selectionLength:0};
+  renderRecipe();
+  steps.rows[index]?.focus({preventScroll:true});
+  steps.rows[index]?.scrollIntoView({block:'nearest'});
+ }
  const insertStep=actionButton(stepMenu,'插入已复制步骤',()=>{
   if(insertStep.disabled)return;
   closeStepMenu();
@@ -647,25 +662,8 @@
     return;
    }
   }
-  const changes=[];
-  let offset=0;
-  lines.forEach((line,i)=>{
-   if(i===index)changes.push({start:offset,end:offset,runs:[...copiedRuns,{text:'\n'}]});
-   const jump=jumpReference(line);
-   if(jump&&Number(jump[2])>index)
-    changes.push({start:offset+jump[1].length,end:offset+jump[0].length,text:String(Number(jump[2])+1)});
-   offset+=line.length+1;
-  });
-  if(index===lines.length)changes.push({start:source.length,end:source.length,
-   runs:[...(source?[{text:'\n'}]:[]),...copiedRuns]});
-  renderRichText(replaceRecipeRanges(recipeRuns(),changes));
+  insertRecipeSteps(source,lines,index,copiedRuns,1);
   if(copiedJump)copiedStep.source=recipeText();
-  recipeDirty=true;
-  selectedLine=index;
-  rawSelection={selectionStart:recipeText().split('\n').slice(0,index).reduce((sum,line)=>sum+line.length+1,0),selectionLength:0};
-  renderRecipe();
-  steps.rows[index]?.focus({preventScroll:true});
-  steps.rows[index]?.scrollIntoView({block:'nearest'});
   notify('已插入第 '+(index+1)+' 步。');
  });
  insertStep.title='将已复制的步骤插入选中行下方';
@@ -715,23 +713,27 @@
   }
   const scoped=ElecCode.readStep(line);
   const serial=ElecCode.readSerialDownload(line);
-  if(serial||scoped?.settings?.script){
+  if(serial||scoped?.settings){
    window.openVariableScan({kind:serial||scoped.metric==='-'?'send':scoped.settings.kind||'multi',
-    saved:scoped,serialHex:serial?.hex,serialTime:serial?.time,script:scoped?.settings?.script??$('#editor').value,definitions:scoped?.settings?.definitions,
+    saved:scoped,serialHex:serial?.hex,serialTime:serial?.time,script:scoped?.settings?.script??$('#editor').value,definitions:scoped?.settings?.definitions??window.ElecProjectParameters(),product:product.value,
     timeUnit:recipeDisplayTimeUnit,save:apply});
    return;
   }
   const type=line.split(/\s+/)[0];
+  openOrdinaryStep(type,lines,index,index,apply,line);
+ });
+
+ function openOrdinaryStep(type,lines,index,before,apply,line=''){
   const dialog=document.createElement('dialog');
   dialog.className='project-editor pe-discard-dialog recipe-step-dialog';
-  dialog.setAttribute('aria-label','编辑第 '+(index+1)+' 步');
+  dialog.setAttribute('aria-label',index===null?'添加步骤':'编辑第 '+(index+1)+' 步');
   dialog.innerHTML='<form method="dialog"><h3></h3><div class="recipe-step-fields"></div><p role="status"></p><footer><button>取消</button></footer></form>';
   dialog.querySelector('h3').textContent=dialog.getAttribute('aria-label');
   const fields=dialog.querySelector('.recipe-step-fields');
   const note=text=>{dialog.querySelector('[role=status]').textContent=text;};
   const commit=text=>{if(apply(text))dialog.close();};
   if(['Pattern','DownLoad','Read','Save','Goto','Lv','Flicker','DelayMs','Delay','Position','CKH','CKV','VGH','VGL','VCOM','Gamma'].includes(type)){
-   renderRecipeStepFields({fields,type,lines,index,before:index,describeStep:value=>[value.trim().split(/\s+/)[0]],
+   renderRecipeStepFields({fields,type,lines,index,before,describeStep:value=>[value.trim().split(/\s+/)[0]],
     timeFactor:()=>recipeDisplayTimeUnit==='s'?1000:1,
     updateTimeField:(control,ms)=>updateRecipeStepTimeField(control,ms,recipeDisplayTimeUnit),note,applyStep:commit});
    if(!fields.querySelector('button'))dialog.querySelector('footer button').textContent='关闭';
@@ -744,9 +746,54 @@
    fields.append(save);
   }
   for(const button of fields.querySelectorAll('button'))button.type='button';
-  dialog.onclose=()=>{dialog.remove();steps.rows[index]?.focus({preventScroll:true});};
+  dialog.onclose=()=>{dialog.remove();(steps.rows[selectedLine]||addStepMenu.button).focus({preventScroll:true});};
   document.body.append(dialog);dialog.showModal();
- });
+ }
+
+ function addTemporaryStep(type){
+  addStepMenu.close();
+  addStepMenu.button.focus();
+  if(state?.busy||state?.runningRecipe)return;
+  const original=recipeText(),originalRuns=recipeRuns();
+  let compiled;
+  try{compiled=compileReadable(originalRuns);}
+  catch(error){notify(error.message);return;}
+  const runs=compiled?.runs??originalRuns;
+  const source=runs.map(run=>run.text).join(''),lines=source?source.split('\n'):[];
+  const selection=compiled?.lineAt(selectedLine)??selectedLine;
+  const index=selection<0?lines.length:Math.min(selection+1,lines.length);
+  const currentProduct=product.value,currentTest=test.value;
+  function save(result){
+   if(state?.busy||state?.runningRecipe||recipeText()!==original||product.value!==currentProduct||test.value!==currentTest){
+    notify('配方已变更或正在运行，请关闭添加窗口后重试。');
+    return false;
+   }
+   const added=Array.isArray(result)?result:[result];
+   if(!added.length)return false;
+   const text=added.join('\n');
+   if(source.length+text.length+(source?1:0)>200000){
+    notify('配方过长，请减少下发步骤。');
+    return false;
+   }
+   insertRecipeSteps(source,lines,index,[{text}],added.length,runs);
+   notify('已添加 '+added.length+' 个临时步骤。');
+   return true;
+  }
+  if(['multi','send','send-series'].includes(type)){
+   window.openVariableScan({kind:type,script:$('#editor').value,definitions:window.ElecProjectParameters(),
+    product:currentProduct,timeUnit:recipeDisplayTimeUnit,save});
+  }else{
+   openOrdinaryStep(type,lines,null,index,save);
+  }
+ }
+ for(const [type,label] of [
+  ['multi','参数扫描'],['send','下发 Code'],['send-series','多步骤下发'],
+  ['Pattern','Pattern · 图案'],['DownLoad','DownLoad · 原始下发'],
+  ['Read','Read · 读取代码文件'],['Save','Save · 保存结果'],['Goto','Goto · 跳转'],
+  ['Lv','Lv · 亮度'],['Position','Position · 移动位置'],['Flicker','Flicker · 闪烁'],['DelayMs','Delay · 延时']
+ ]){
+  actionButton(addStepMenu.menu,label,()=>addTemporaryStep(type));
+ }
 
  let previewIndex=-1,previewText=null,activePoint=0;
  function previewPoints(){

@@ -155,7 +155,7 @@ internal static readonly string[] Entries = new string[] {
 "d3158ad48b56b4476fc67adde849f8587665bbe18cadf0fd89c623bd52659afc|native-finish.js",
 "c184af03dd3f633db5281a3bfe9242748108bf81704357ec941484ce43db9245|native-fpga-library.js",
 "d3fb27451e441f558eda6c6cf6f704ec3ef2e4eb68c625c9f580e2950da4ffee|native-kernel.js",
-"92684a0c6632a6a023897e460b91f0bcf06517afe1ac63224adf68e36d9962cd|native-multi-scan.js",
+"cc6601ccfd91012266a3643290e2bb3ee990b34824f94e7d292619fc3e885f79|native-multi-scan.js",
 "6681b26971ba854123aae0ce934bf97acf6c87a3e1ca5d3676d619dbe5b0dcfe|native-recipe-fields.js",
 "1e2ac0d58ad4a63814e750cedb7cf4b3e769bec5ab66cd0c93cafca83e3efce8|native-recipe-patterns.js",
 "03b0809454fe272b9f205aa21df921aa4f28ab7e5b2aff45e4420f4b456e57bb|native-renderer.js",
