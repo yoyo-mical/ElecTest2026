@@ -17,7 +17,7 @@
   product.value=Object.hasOwn(catalog,selected)?selected:selectFirst?(names[0]||''):'';
  }
  listProducts();
- function dropdown(label){
+ function dropdown(label,{openDown=false}={}){
   const host=document.createElement('span'),button=document.createElement('button'),menu=document.createElement('div');
   host.className='project-dropdown';button.type='button';button.textContent=label;
   button.setAttribute('aria-expanded','false');menu.className='project-dropdown-menu';menu.hidden=true;
@@ -28,7 +28,15 @@
    menu.hidden=false;button.setAttribute('aria-expanded','true');
    const anchor=button.getBoundingClientRect(),box=menu.getBoundingClientRect();
    menu.style.left=Math.max(4,Math.min(anchor.left,innerWidth-box.width-4))+'px';
-   menu.style.top=(anchor.bottom+box.height<=innerHeight?anchor.bottom+3:Math.max(4,anchor.top-box.height-3))+'px';
+   const below=anchor.bottom+3;
+   if(openDown){
+    menu.style.top=below+'px';
+    menu.style.maxHeight=Math.max(0,innerHeight-below-4)+'px';
+    menu.style.boxSizing='border-box';
+    menu.style.overflowY='auto';
+   }else{
+    menu.style.top=(anchor.bottom+box.height<=innerHeight?below:Math.max(4,anchor.top-box.height-3))+'px';
+   }
   };
   addEventListener('resize',close);
   addEventListener('scroll',event=>{if(!menu.contains(event.target))close();},true);
@@ -183,7 +191,7 @@
  const workspace=recipe.querySelector('.recipe-workspace');
  const context=document.createElement('div');context.className='lab-context';
  context.innerHTML='<label>测试项目 <select id="lab-test" disabled></select></label>';
- const addStepMenu=dropdown('添加步骤');
+ const addStepMenu=dropdown('添加步骤',{openDown:true});
  context.append(addStepMenu.host);
  recipe.querySelector('.panel-header h2').after(context);
  const points=document.createElement('section');points.className='lab-points';
