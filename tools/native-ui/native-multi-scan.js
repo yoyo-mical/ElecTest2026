@@ -794,12 +794,7 @@
    openOrdinaryStep(type,lines,null,index,save);
   }
  }
- for(const [type,label] of [
-  ['multi','参数扫描'],['send','下发 Code'],['send-series','多步骤下发'],
-  ['Pattern','Pattern · 图案'],['DownLoad','DownLoad · 原始下发'],
-  ['Read','Read · 读取代码文件'],['Save','Save · 保存结果'],['Goto','Goto · 跳转'],
-  ['Lv','Lv · 亮度'],['Position','Position · 移动位置'],['Flicker','Flicker · 闪烁'],['DelayMs','Delay · 延时']
- ]){
+ for(const [type,label] of recipeStepTypes){
   actionButton(addStepMenu.menu,label,()=>addTemporaryStep(type));
  }
 
