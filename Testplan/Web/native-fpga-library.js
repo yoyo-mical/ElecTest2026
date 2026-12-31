@@ -304,6 +304,12 @@ function show(entry){
   }
  };
 }
+const fullCardSwatches=new Set([
+ 'pictureBox28','pictureBox29','pictureBox31','pictureBox32',
+ 'pictureBox3','pictureBox4',
+ 'pictureBox18','pictureBox19','pictureBox20','pictureBox25','pictureBox26','pictureBox27',
+ 'pictureBox21','pictureBox22','pictureBox23','pictureBox24','pictureBox30'
+]);
 const commonCards=legacy.map((card,index)=>{
  const [label,,,rawTag,source,,tile]=patternDefinitions[index];
  const tag=String(rawTag).split(',').filter(Boolean);
@@ -311,7 +317,9 @@ const commonCards=legacy.map((card,index)=>{
  const name=({'1/3黑框':'Crosstalk 1/3 黑框','1/3白框':'Crosstalk 1/3 白框'})[label]||label;
  card.lastElementChild.textContent=name;
  const swatch=card.firstElementChild;
- if(swatch.style.backgroundImage.startsWith('url('))swatch.style.backgroundSize='contain';
+ if(swatch.style.backgroundImage.startsWith('url(')){
+  swatch.style.backgroundSize=fullCardSwatches.has(source)?'100% 100%':'contain';
+ }
  const row={name,code:tag[1]||'',frame:usable?'AA 02 '+tag.slice(1).map(value=>'00 '+value).join(' ')+' 0F 00 12 48':'',
   note:'',tile,dotPreview:!!tile,isDotPattern:tile?.endsWith('dot-tile.png'),swatch:patternDefinitions[index][2],original:usable?originalActions[index]:null,
   row:({'pictureBox5':12,'pictureBox6':13,'pictureBox7':14,'preset.r100':12,'preset.g100':13,'preset.b100':14})[source]};

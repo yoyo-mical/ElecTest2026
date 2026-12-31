@@ -739,7 +739,8 @@ namespace Testplan
                     {
                         CA410.Measurement();
 
-                        datacontrol = Convert.ToString(CA410.FMA);
+                        var flickerMetric = DataChart.MetricFor("Flicker");
+                        datacontrol = Convert.ToString(flickerMetric == "JEITA" ? CA410.JEITA : CA410.FMA);
 
 
                         if (Flickerset == 0)

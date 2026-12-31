@@ -162,7 +162,7 @@ html,body{height:100%;overflow:hidden}.stage{padding:0;width:100%;height:100%;ov
  --chart-minor:#d8e4ef;
  --chart-line:#1765ae;
  --chart-minimum:#107970;
- --chart-surface:#fbfdff;
+ --chart-surface:#e7f3ff69;
  --red:#a12a40;
  --glass-field:radial-gradient(ellipse at 4% 6%,#98c8f7 0,transparent 61%),
   radial-gradient(ellipse at 97% 4%,#f7cfb7 0,transparent 57%),
@@ -182,23 +182,24 @@ html,body{height:100%;overflow:hidden}.stage{padding:0;width:100%;height:100%;ov
 }
 :root[data-theme="glass"] #app .workspace {background:transparent}
 :root[data-theme="glass"] #app :is(.topbar,.commandbar) {
- background:#ffffff69;
- border-color:#ffffffca;
- box-shadow:inset 0 -1px 0 #fff9;
+ background:linear-gradient(180deg,#ffffff9c,#ffffff39 77%,#ffffff55);
+ border-color:#ffffffe0;
+ box-shadow:inset 0 1px 0 #ffffffed,inset 0 -1px 0 #ffffffa0;
 }
 :root[data-theme="glass"] #app .topbar :is(.brand,.brand span,.project,.top-right,.top-right>label) {
  color:var(--theme-text);
 }
 :root[data-theme="glass"] #app .panel {
- background:linear-gradient(145deg,#ffffffa6,#ffffff29 58%,#edf7ff40);
- border-color:#fff #ffffffcc #a7bcd1 #ffffffdf;
+ background:radial-gradient(ellipse at 7% 0%,#ffffff96,transparent 56%),
+  linear-gradient(145deg,#ffffff65,#ffffff12 57%,#ecf7ff49);
+ border-color:#fff #ffffffe8 #8ca9c48c #ffffffeb;
  border-radius:12px;
- box-shadow:inset 0 2px 0 #fff,inset 0 0 0 1px #ffffff70,
-  0 3px 6px #24466c26,0 8px 17px #24466c30;
+ box-shadow:inset 0 2px 0 #fff,inset 0 0 0 1px #ffffffa8,
+  inset 0 -1px 0 #779bc14a,0 4px 9px #24466c2e,0 12px 24px #24466c32;
 }
 :root[data-theme="glass"] #app .panel-header {
- background:linear-gradient(180deg,#ffffff9e,#ffffff38);
- border-bottom-color:#aac0d28f;
+ background:linear-gradient(180deg,#ffffffad,#ffffff4a 52%,#ffffff27);
+ border-bottom-color:#97b4cf72;
  border-radius:11px 11px 0 0;
 }
 :root[data-theme="glass"] #app .panel.expanded {
@@ -274,12 +275,13 @@ html,body{height:100%;overflow:hidden}.stage{padding:0;width:100%;height:100%;ov
 }
 :root[data-theme="glass"] #app #code :is(.script-module-columns,.code-area),
 :root[data-theme="glass"] #app .serial-log {
- background:#f7fbff;
+ background:var(--chart-surface);
 }
 :root[data-theme="glass"] #app #code :is(.script-source-stack,.script-source-ink) {background:transparent}
 :root[data-theme="glass"] #app #recipe :is(#recipe-table,#raw-recipe) {background:var(--chart-surface)}
-:root[data-theme="glass"] #app #recipe #recipe-table th {background:#d9ebfa}
-:root[data-theme="glass"] #app #recipe #recipe-table tbody tr:nth-child(even):not(.selected,.current) {background:#eef6fc}
+:root[data-theme="glass"] #app #recipe .table-wrap {background:transparent}
+:root[data-theme="glass"] #app #recipe #recipe-table th {background:var(--theme-chrome)}
+:root[data-theme="glass"] #app #recipe #recipe-table tbody tr:nth-child(even):not(.selected,.current) {background:#dceefd66}
 :root[data-theme="glass"] #app :is(input:not([type=radio],[type=checkbox]),select) {background-color:#ffffffa1}
 :root[data-theme="glass"] :is(#app,.project-editor,.variable-scan) :is(input,select,textarea)::placeholder {
  color:var(--theme-muted);

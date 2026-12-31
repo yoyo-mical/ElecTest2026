@@ -9,7 +9,7 @@ namespace Testplan {
         internal static string CurrentTest="";
         internal static string MetricFor(string test){
             if(test=="VCOM"||test=="MultiScan VCOM")return "JEITA";
-            if(test=="Flicker")return "FMA";
+            if(test=="Flicker")return CA410.JEITAcheck=="true"?"JEITA":"FMA";
             if(test=="MultiScan Flicker")return CA410.FMAcheck=="true"?"FMA":"JEITA";
             return "Lv";
         }
